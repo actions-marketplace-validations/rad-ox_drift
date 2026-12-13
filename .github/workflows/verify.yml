@@ -5,7 +5,15 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '0 4 * * 1'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'CI depth: auto (diff-driven), fast, or full'
+        type: choice
+        default: auto
+        options: [auto, fast, full]
 
 permissions:
   contents: read
@@ -15,32 +23,130 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify-linux-x64:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.detect.outputs.docs_only }}
+      heavy: ${{ steps.detect.outputs.heavy }}
+      cross_os: ${{ steps.detect.outputs.cross_os }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: detect
+        env:
+          MODE: ${{ github.event.inputs.mode || 'auto' }}
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "schedule" ] || [ "$MODE" = "full" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "heavy=true" >> "$GITHUB_OUTPUT"
+            echo "cross_os=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$MODE" = "fast" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "heavy=false" >> "$GITHUB_OUTPUT"
+            echo "cross_os=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=""
+          if [ "$EVENT" = "pull_request" ] && [ -n "$PR_BASE" ]; then
+            changed="$(git diff --name-only "$PR_BASE...HEAD" 2>/dev/null || true)"
+          elif [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            changed="$(git diff --name-only "$PUSH_BEFORE" HEAD 2>/dev/null || true)"
+          fi
+          if [ -z "$changed" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "heavy=true" >> "$GITHUB_OUTPUT"
+            echo "cross_os=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! printf '%s\n' "$changed" | grep -qvE '^(README\.md|CHANGELOG\.md|EDITIONS\.md|GUARANTEES\.md|GUIDE.*\.md|INSTALL.*\.md|CODE_OF_CONDUCT\.md|CONTRIBUTING\.md|SECURITY\.md|SUPPORT\.md|LICENSE.*|docs/|assets/|\.github/.*\.md$|\.github/dependabot\.yml$)'; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+            echo "heavy=false" >> "$GITHUB_OUTPUT"
+            echo "cross_os=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          if printf '%s\n' "$changed" | grep -qE '^(verifier/|schemas/|conformance/|profiles/|bridges/|VERSION$|\.github/workflows/verify\.yml$)'; then
+            echo "heavy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "heavy=false" >> "$GITHUB_OUTPUT"
+          fi
+          if printf '%s\n' "$changed" | grep -qE '^(verifier/|release/|install|uninstall|configure-pi\.py$|VERSION$|\.github/workflows/verify\.yml$)'; then
+            echo "cross_os=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "cross_os=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  verify-linux-x64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: scope
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+      - name: Docs & SVG Fast Path (Pre-Merge Safe)
+        if: ${{ needs.scope.outputs.docs_only == 'true' }}
+        run: |
+          python3 verifier/drift_verify.py --self-test
+          python3 release/tuf_verify.py --self-test
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          for name in ('banner.svg', 'icon.svg', 'logo.svg', 'workflow.svg'):
+            p = Path('assets') / name
+            if p.is_file():
+              assert ET.fromstring(p.read_text(encoding='utf-8')).tag.endswith('svg'), name
+          print('SVG assets verified cleanly.')
+          PY
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        if: ${{ needs.scope.outputs.docs_only != 'true' }}
         with:
           distribution: temurin
           java-version: '25'
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        if: ${{ needs.scope.outputs.docs_only != 'true' }}
         with:
           node-version: '24'
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - name: Cache Maven dependencies
+        if: ${{ needs.scope.outputs.docs_only != 'true' }}
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          python-version: '3.14'
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('bridges/jvm/**/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-
+      - name: Cache Rust bridge dependencies
+        if: ${{ needs.scope.outputs.docs_only != 'true' }}
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            bridges/rust/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('bridges/rust/Cargo.*') }}
+          restore-keys: |
+            cargo-${{ runner.os }}-
       - name: Verify Open Verifier, TUF Metadata Guard & JVM Bridge (Pre-Merge Safe)
+        if: ${{ needs.scope.outputs.docs_only != 'true' }}
         run: |
-          git init -q .
-          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch -q --depth=1 origin "${GITHUB_SHA}"
-          git checkout -q FETCH_HEAD
-
           python3 verifier/drift_verify.py --self-test
           python3 release/tuf_verify.py --self-test
           mvn -q -B -f bridges/jvm/drift-junit/pom.xml test install
 
       - name: Verify Polyglot Bridges (Rust, C++20, COBOL, PHP, C#/.NET, Go)
+        if: ${{ needs.scope.outputs.docs_only != 'true' }}
         run: |
           for rt in cargo rustc g++ php dotnet go; do
             command -v "$rt" >/dev/null 2>&1 || { echo "verify: missing required bridge runtime: $rt" >&2; exit 1; }
@@ -98,6 +204,7 @@ jobs:
           fi
 
       - name: Verify JS/Py Bridge Negatives & Tautology Guards (Pre-Merge)
+        if: ${{ needs.scope.outputs.docs_only != 'true' }}
         run: |
           mkdir -p /tmp/drift-pr/resolved
           python3 -c 'import json,pathlib;pathlib.Path("/tmp/drift-pr/resolved/item-get.json").write_text(json.dumps({"drift":"0.3","id":"item-get","digest":"dr2b:sha256:"+"0"*63+"1","ref":"dr2b:000000000001","required_capabilities":[],"cases":{"found":{"at":["http"],"when":{"request":"GET /items/1"},"then":{"status":{"eq":200},"name":{"eq":"lamp"}}}}}))'
@@ -125,6 +232,7 @@ jobs:
           PY
 
       - name: Verify Live HTTP Bridge & Open Verifier E2E (Pre-Merge)
+        if: ${{ needs.scope.outputs.docs_only != 'true' }}
         run: |
           mkdir -p /tmp/drift-pr/e2e-resolved /tmp/drift-pr/e2e-events
           PYTHONPATH=./verifier python3 - <<'PY'
@@ -192,12 +300,20 @@ jobs:
           PY
 
       - name: Verify Exported GitHub Action Runtime & Security Guards (Pre-Merge)
+        if: ${{ needs.scope.outputs.docs_only != 'true' }}
         run: |
           python3 -B .github/scripts/public_action_runtime_test.py
 
       - name: Verify Release Package, Live HTTP Service, JVM/JS/Py Bridges, Concurrency & Open Verifier
         if: ${{ github.event_name != 'pull_request' }}
+        env:
+          DOCS_ONLY: ${{ needs.scope.outputs.docs_only }}
+          HEAVY: ${{ needs.scope.outputs.heavy }}
         run: |
+          if [ "$DOCS_ONLY" = "true" ]; then
+            echo "Docs-only fast path; skipping release binary checks."
+            exit 0
+          fi
           ok=0; for i in 1 2 3 4 5 6 7 8 9 10; do ./install.sh --no-maven && ok=1 && break || sleep 3; done; [ "$ok" = 1 ]
           export PATH="$HOME/.local/bin:$PATH"
           drift version && drift check example/.drift && drift status example/.drift/contracts && drift review example/.drift/contracts --brief
@@ -424,13 +540,19 @@ jobs:
             c = json.load(open(p))['contracts'][0]
             assert c['ok'] is False and 'security.missing' in c['reasons'], c
           PY
-          python3 verifier/json_diff_fuzz.py --drift "$(command -v drift)" --cases 25
-          python3 verifier/verdict_diff_fuzz.py --drift "$(command -v drift)" --cases 60
-          python3 verifier/redteam_false_green_bench.py --drift "$(command -v drift)" --edition free
+          if [ "$HEAVY" = "true" ]; then
+            python3 verifier/json_diff_fuzz.py --drift "$(command -v drift)" --cases 25
+            python3 verifier/verdict_diff_fuzz.py --drift "$(command -v drift)" --cases 60
+            python3 verifier/redteam_false_green_bench.py --drift "$(command -v drift)" --edition free
+          else
+            echo "Skipping heavy fuzzers & red-team benchmark (non-core change; pass mode=full to run)."
+          fi
 
   verify-macos-arm64:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 15
+    needs: scope
+    if: ${{ needs.scope.outputs.cross_os == 'true' }}
     steps:
       - name: Verify Open Verifier & TUF Metadata Guard on macOS arm64 (Pre-Merge Safe)
         run: |
@@ -453,6 +575,8 @@ jobs:
   verify-windows-x64:
     runs-on: windows-2025
     timeout-minutes: 15
+    needs: scope
+    if: ${{ needs.scope.outputs.cross_os == 'true' }}
     steps:
       - name: Verify Open Verifier & TUF Metadata Guard on Windows x64 (Pre-Merge Safe)
         shell: pwsh

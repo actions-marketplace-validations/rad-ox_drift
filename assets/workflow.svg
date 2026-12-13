@@ -31,10 +31,10 @@
   <rect x="0.75" y="0.75" width="1198.5" height="338.5" rx="9.5" fill="none" stroke="#2E3237" stroke-width="1.5" />
 
   <!-- ==================== 1. TOPLINE CARTOGRAPHIC HEADER ==================== -->
-  <g class="mono" font-size="11" font-weight="600" letter-spacing="1.1">
+  <g class="mono" font-size="12" font-weight="600" letter-spacing="0.8">
     <rect x="32" y="19" width="7" height="7" rx="1.5" fill="#D6A27A" />
-    <text x="48" y="26.5" fill="#E8A76D">I V  ·  VERIFICATION PIPELINE &amp; LIFECYCLE</text>
-    <text x="1168" y="26.5" text-anchor="end" fill="#9A9891" letter-spacing="0.9">WHEN → SEAL → PROVE → GATE</text>
+    <text x="48" y="26.5" fill="#E8A76D">IV · VERIFICATION PIPELINE &amp; LIFECYCLE</text>
+    <text x="1168" y="26.5" text-anchor="end" fill="#9A9891" letter-spacing="0.7">WHEN → SEAL → PROVE → GATE</text>
   </g>
 
   <!-- Cartographic horizon scale in center of topline (.tab-horizon-scale) -->
@@ -127,8 +127,8 @@
   <!-- ==================== STAGE 01: DRAFT & CHECK (x = 24..312, center = 168) ==================== -->
   <g>
     <text x="44" y="76" class="sans" font-size="28" font-weight="500" fill="#E8A76D" fill-opacity="0.54" letter-spacing="-1">01</text>
-    <text x="86" y="66" class="mono" font-size="10.5" font-weight="600" fill="#E8A76D" letter-spacing="0.9">STAGE 01 · INTENT</text>
-    <text x="86" y="84" class="sans" font-size="16.5" font-weight="500" fill="#EEECE6" letter-spacing="-0.3">Draft &amp; Check</text>
+    <text x="86" y="66" class="mono" font-size="12" font-weight="600" fill="#E8A76D" letter-spacing="0.7">STAGE 01 · INTENT</text>
+    <text x="86" y="86" class="sans" font-size="16.5" font-weight="500" fill="#EEECE6" letter-spacing="-0.3">Draft &amp; Check</text>
 
     <!-- Node 01 at (168, 144) -->
     <circle cx="168" cy="144" r="18" fill="#181B1F" stroke="#BC8151" stroke-width="1.2" />
@@ -136,18 +136,18 @@
     <circle cx="168" cy="144" r="4" fill="#E8A76D" />
 
     <!-- Stage 01 Spec Panel -->
-    <rect x="42" y="184" width="252" height="92" rx="6" fill="#202328" stroke="#383B3D" stroke-width="1" />
-    <text x="56" y="205" class="mono" font-size="11.5" font-weight="600" fill="#EEECE6">.drift/contracts/&lt;id&gt;.toml</text>
-    <text x="56" y="224" class="sans" font-size="12.5" fill="#B6B2A8">Declare <tspan class="mono" font-size="11.5" fill="#E8A76D">when</tspan> → <tspan class="mono" font-size="11.5" fill="#58DCC3">then</tspan> cases &amp; scope</text>
-    <rect x="56" y="238" width="224" height="24" rx="4" fill="#181B1F" stroke="#4A3B2C" stroke-width="1" />
-    <text x="66" y="254" class="mono" font-size="11" fill="#E8A76D">$ drift fmt &amp;&amp; drift check</text>
+    <rect x="42" y="182" width="252" height="96" rx="6" fill="#202328" stroke="#383B3D" stroke-width="1" />
+    <text x="54" y="204" class="mono" font-size="12" font-weight="600" fill="#EEECE6">.drift/contracts/&lt;id&gt;</text>
+    <text x="54" y="225" class="sans" font-size="13" fill="#B6B2A8">Declare <tspan class="mono" font-size="12" fill="#E8A76D">when</tspan> → <tspan class="mono" font-size="12" fill="#58DCC3">then</tspan> cases</text>
+    <rect x="54" y="239" width="228" height="25" rx="4" fill="#181B1F" stroke="#4A3B2C" stroke-width="1" />
+    <text x="64" y="256" class="mono" font-size="12" fill="#E8A76D">$ drift fmt &amp;&amp; check</text>
   </g>
 
   <!-- ==================== STAGE 02: OWNER SEAL (x = 312..600, center = 456) ==================== -->
   <g>
     <text x="332" y="76" class="sans" font-size="28" font-weight="500" fill="#E8A76D" fill-opacity="0.54" letter-spacing="-1">02</text>
-    <text x="374" y="66" class="mono" font-size="10.5" font-weight="600" fill="#E8A76D" letter-spacing="0.9">STAGE 02 · AUTHORITY</text>
-    <text x="374" y="84" class="sans" font-size="16.5" font-weight="500" fill="#EEECE6" letter-spacing="-0.3">Review &amp; Owner Seal</text>
+    <text x="374" y="66" class="mono" font-size="12" font-weight="600" fill="#E8A76D" letter-spacing="0.7">STAGE 02 · AUTHORITY</text>
+    <text x="374" y="86" class="sans" font-size="16.5" font-weight="500" fill="#EEECE6" letter-spacing="-0.3">Review &amp; Owner Seal</text>
 
     <!-- Node 02 at (456, 144): Rotated Diamond Seal -->
     <circle cx="456" cy="144" r="24" fill="none" stroke="#BC8151" stroke-width="0.9" opacity="0.55" />
@@ -156,18 +156,18 @@
     <circle cx="456" cy="144" r="3.5" fill="#E8A76D" />
 
     <!-- Stage 02 Spec Panel -->
-    <rect x="330" y="184" width="252" height="92" rx="6" fill="#202328" stroke="#5C4735" stroke-width="1" />
-    <text x="344" y="205" class="mono" font-size="11.5" font-weight="600" fill="#9FB5AD">dr1:sha256:e5bd6c21bc7b</text>
-    <text x="344" y="224" class="sans" font-size="12.5" fill="#B6B2A8">Human owner pins content digest</text>
-    <rect x="344" y="238" width="224" height="24" rx="4" fill="#181B1F" stroke="#5C4735" stroke-width="1" />
-    <text x="354" y="254" class="mono" font-size="11" fill="#E8A76D">$ drift approve --by &lt;owner&gt;</text>
+    <rect x="330" y="182" width="252" height="96" rx="6" fill="#202328" stroke="#5C4735" stroke-width="1" />
+    <text x="342" y="204" class="mono" font-size="12" font-weight="600" fill="#9FB5AD">dr1:sha256:e5bd6c21</text>
+    <text x="342" y="225" class="sans" font-size="13" fill="#B6B2A8">Human owner pins digest</text>
+    <rect x="342" y="239" width="228" height="25" rx="4" fill="#181B1F" stroke="#5C4735" stroke-width="1" />
+    <text x="352" y="256" class="mono" font-size="12" fill="#E8A76D">$ drift approve --by</text>
   </g>
 
   <!-- ==================== STAGE 03: BIND & PROVE (x = 600..888, center = 744) ==================== -->
   <g>
     <text x="620" y="76" class="sans" font-size="28" font-weight="500" fill="#58DCC3" fill-opacity="0.54" letter-spacing="-1">03</text>
-    <text x="662" y="66" class="mono" font-size="10.5" font-weight="600" fill="#58DCC3" letter-spacing="0.9">STAGE 03 · EXECUTION</text>
-    <text x="662" y="84" class="sans" font-size="16.5" font-weight="500" fill="#EEECE6" letter-spacing="-0.3">Bind &amp; Prove Runtime</text>
+    <text x="662" y="66" class="mono" font-size="12" font-weight="600" fill="#58DCC3" letter-spacing="0.7">STAGE 03 · EXECUTION</text>
+    <text x="662" y="86" class="sans" font-size="16.5" font-weight="500" fill="#EEECE6" letter-spacing="-0.3">Bind &amp; Prove Runtime</text>
 
     <!-- Node 03 at (744, 144) -->
     <circle cx="744" cy="144" r="18" fill="#181B1F" stroke="#67978C" stroke-width="1.2" />
@@ -175,18 +175,18 @@
     <circle cx="744" cy="144" r="4" fill="#58DCC3" />
 
     <!-- Stage 03 Spec Panel -->
-    <rect x="618" y="184" width="252" height="92" rx="6" fill="#202328" stroke="#383B3D" stroke-width="1" />
-    <text x="632" y="205" class="mono" font-size="11.5" font-weight="600" fill="#EEECE6">@DriftCase · runDriftCase · py</text>
-    <text x="632" y="224" class="sans" font-size="12.5" fill="#B6B2A8">Tests read <tspan class="mono" font-size="11.5" fill="#58DCC3">then.*</tspan> &amp; emit JSONL proof</text>
-    <rect x="632" y="238" width="224" height="24" rx="4" fill="#181B1F" stroke="#284B44" stroke-width="1" />
-    <text x="642" y="254" class="mono" font-size="11" fill="#58DCC3">JUnit 5 · Node.js · Python 3</text>
+    <rect x="618" y="182" width="252" height="96" rx="6" fill="#202328" stroke="#383B3D" stroke-width="1" />
+    <text x="630" y="204" class="mono" font-size="12" font-weight="600" fill="#EEECE6">@DriftCase · js · py</text>
+    <text x="630" y="225" class="sans" font-size="13" fill="#B6B2A8">Read <tspan class="mono" font-size="12" fill="#58DCC3">then.*</tspan> &amp; emit proof</text>
+    <rect x="630" y="239" width="228" height="25" rx="4" fill="#181B1F" stroke="#284B44" stroke-width="1" />
+    <text x="640" y="256" class="mono" font-size="12" fill="#58DCC3">JUnit 5 · Node · Py</text>
   </g>
 
   <!-- ==================== STAGE 04: RELEASE GATE (x = 888..1176, center = 1032) ==================== -->
   <g>
     <text x="908" y="76" class="sans" font-size="28" font-weight="500" fill="#58DCC3" fill-opacity="0.54" letter-spacing="-1">04</text>
-    <text x="950" y="66" class="mono" font-size="10.5" font-weight="600" fill="#58DCC3" letter-spacing="0.9">STAGE 04 · VERDICT</text>
-    <text x="950" y="84" class="sans" font-size="16.5" font-weight="500" fill="#EEECE6" letter-spacing="-0.3">Release Gate</text>
+    <text x="950" y="66" class="mono" font-size="12" font-weight="600" fill="#58DCC3" letter-spacing="0.7">STAGE 04 · VERDICT</text>
+    <text x="950" y="86" class="sans" font-size="16.5" font-weight="500" fill="#EEECE6" letter-spacing="-0.3">Release Gate</text>
 
     <!-- Node 04 at (1032, 144): Full Observatory Diamond Gate -->
     <circle cx="1032" cy="144" r="28" fill="none" stroke="#67978C" stroke-width="0.9" stroke-dasharray="2 8" opacity="0.65">
@@ -200,17 +200,17 @@
     <circle cx="1032" cy="144" r="1.6" fill="#1C584E" />
 
     <!-- Stage 04 Spec Panel -->
-    <rect x="906" y="184" width="252" height="92" rx="6" fill="#192422" stroke="#2A7166" stroke-width="1.2" />
-    <text x="920" y="205" class="mono" font-size="11.5" font-weight="600" fill="#58DCC3">● VERIFIED · 0 REGRESSED</text>
-    <text x="920" y="224" class="sans" font-size="12.5" fill="#B6B2A8">Matches sealed digest &amp; proof events</text>
-    <rect x="920" y="238" width="224" height="24" rx="4" fill="#102926" stroke="#58DCC3" stroke-width="1" />
-    <text x="930" y="254" class="mono" font-size="11" font-weight="600" fill="#70F6D9">$ drift gate   →   exit 0</text>
+    <rect x="906" y="182" width="252" height="96" rx="6" fill="#192422" stroke="#2A7166" stroke-width="1.2" />
+    <text x="918" y="204" class="mono" font-size="12" font-weight="600" fill="#58DCC3">● VERIFIED · 0 REGRESSED</text>
+    <text x="918" y="225" class="sans" font-size="13" fill="#B6B2A8">Matches sealed digest</text>
+    <rect x="918" y="239" width="228" height="25" rx="4" fill="#102926" stroke="#58DCC3" stroke-width="1" />
+    <text x="928" y="256" class="mono" font-size="12" font-weight="600" fill="#70F6D9">$ drift gate  →  exit 0</text>
   </g>
 
   <!-- ==================== 3. FOOTER GUARDRAIL BAR ==================== -->
   <line x1="24" y1="292" x2="1176" y2="292" stroke="#383B3D" stroke-width="1" />
-  <g class="mono" font-size="11.5">
-    <text x="32" y="318" fill="#F0B65E" font-weight="600">× DRIFT GUARD <tspan fill="#9A9891" font-weight="400">/ BLOCKS STALE APPROVAL (DR-E601) · MISSING PROOF (DR-E701) · UNBOUND THEN (DR-E704)</tspan></text>
-    <text x="1168" y="318" text-anchor="end" fill="#58DCC3" font-weight="600">● GATE GREEN <tspan fill="#9A9891" font-weight="400">/ conformance@1</tspan></text>
+  <g class="mono" font-size="12">
+    <text x="32" y="319" fill="#F0B65E" font-weight="600">× GUARD <tspan fill="#9A9891" font-weight="400">/ BLOCKS STALE SEAL (DR-E601) · MISSING PROOF (DR-E701) · UNBOUND THEN (DR-E704)</tspan></text>
+    <text x="1168" y="319" text-anchor="end" fill="#58DCC3" font-weight="600">● GREEN <tspan fill="#9A9891" font-weight="400">/ conformance@1</tspan></text>
   </g>
 </svg>

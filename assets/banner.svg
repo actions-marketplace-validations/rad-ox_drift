@@ -50,7 +50,7 @@
     <circle cx="15" cy="15" r="2.3" fill="#E8A76D" />
   </g>
 
-  <g class="mono" font-size="11.5" font-weight="600" letter-spacing="1.1">
+  <g class="mono" font-size="12" font-weight="600" letter-spacing="1.0">
     <text x="80" y="41" fill="#E8A76D">
       DRIFT 0.3
       <tspan fill="#E8A76D" fill-opacity="0.40" dx="8" dy="0">/</tspan>
@@ -58,7 +58,7 @@
       <tspan fill="#E8A76D" fill-opacity="0.40" dx="8" dy="0">/</tspan>
       <tspan fill="#E8A76D" dx="8" dy="0">CONFORMANCE@1</tspan>
     </text>
-    <text x="1164" y="41" text-anchor="end" fill="#9A9891" letter-spacing="1.2">CONTRACT STUDY  /  V · JVM · JS · PY</text>
+    <text x="1164" y="41" text-anchor="end" fill="#9A9891" letter-spacing="1.1">CONTRACT STUDY  /  V · JVM · JS · PY</text>
   </g>
 
   <!-- ==================== 2. HERO TITLE & SEAL METADATA ==================== -->
@@ -76,9 +76,9 @@
   <!-- Right: Provenance & Seal Block (.drift-flux-metadata) -->
   <line x1="908" y1="68" x2="908" y2="132" stroke="#383B3D" stroke-width="1" />
   <g class="mono" transform="translate(924, 79)">
-    <text x="0" y="0" font-size="11.5" font-weight="600" fill="#58DCC3" letter-spacing="1.0">● SEALED &amp; VERIFIED</text>
-    <text x="0" y="19" font-size="11.5" font-weight="400" fill="#9FB5AD">dr1:sha256:e5bd6c21bc7b</text>
-    <text x="0" y="38" font-size="11.5" font-weight="400" fill="#AFAFA7"><tspan fill="#EEECE6" font-weight="600">Owner Gate</tspan> · 0 Regressed</text>
+    <text x="0" y="0" font-size="12" font-weight="600" fill="#58DCC3" letter-spacing="0.8">● SEALED &amp; VERIFIED</text>
+    <text x="0" y="20" font-size="12" font-weight="400" fill="#9FB5AD">dr1:sha256:e5bd6c21bc7b</text>
+    <text x="0" y="40" font-size="12" font-weight="400" fill="#AFAFA7"><tspan fill="#EEECE6" font-weight="600">Owner Gate</tspan> · 0 Regressed</text>
   </g>
 
   <!-- ==================== 3. SIGNAL FLOW OBSERVATORY (01 — 03) ==================== -->
@@ -197,30 +197,30 @@
   <!-- 01 Left Callout: WHEN & PERIMETER -->
   <g transform="translate(56, 212)">
     <text x="0" y="25" class="sans" font-size="32" font-weight="500" fill="#E8A76D" fill-opacity="0.56" letter-spacing="-1.2">01</text>
-    <text x="0" y="43" class="mono" font-size="11.5" font-weight="600" fill="#E8A76D" letter-spacing="0.9">WHEN &amp; PERIMETER  ↘</text>
-    <text x="0" y="60" class="mono" font-size="11.5" font-weight="500" fill="#EEECE6" letter-spacing="0.3">TOML CONTRACT · READS &amp; WRITES · SCOPE</text>
+    <text x="0" y="44" class="mono" font-size="12" font-weight="600" fill="#E8A76D" letter-spacing="0.8">WHEN &amp; PERIMETER  ↘</text>
+    <text x="0" y="62" class="mono" font-size="12" font-weight="500" fill="#EEECE6" letter-spacing="0.2">TOML CONTRACT · READS &amp; WRITES · SCOPE</text>
   </g>
 
   <!-- 03 Right Callout: THEN & RUNTIME PROOF -->
   <g transform="translate(1144, 212)" text-anchor="end">
     <text x="0" y="25" class="sans" font-size="32" font-weight="500" fill="#58DCC3" fill-opacity="0.56" letter-spacing="-1.2">03</text>
-    <text x="0" y="43" class="mono" font-size="11.5" font-weight="600" fill="#58DCC3" letter-spacing="0.9">↙  THEN &amp; DECISION</text>
-    <text x="0" y="60" class="mono" font-size="11.5" font-weight="500" fill="#EEECE6" letter-spacing="0.3">INVARIANTS · DECISION CARDS · RUNTIME PROOF</text>
+    <text x="0" y="44" class="mono" font-size="12" font-weight="600" fill="#58DCC3" letter-spacing="0.8">↙  THEN &amp; DECISION</text>
+    <text x="0" y="62" class="mono" font-size="12" font-weight="500" fill="#EEECE6" letter-spacing="0.2">INVARIANTS · DECISION CARDS · PROOF</text>
   </g>
 
   <!-- 02 Center Gate Callout -->
   <g class="mono" text-anchor="middle" transform="translate(600, 372)">
-    <text x="0" y="0" font-size="11.5" font-weight="600" fill="#E8A76D" letter-spacing="1.0">
+    <text x="0" y="0" font-size="12" font-weight="600" fill="#E8A76D" letter-spacing="0.9">
       02  <tspan fill="#EEECE6">/</tspan>  GATE  <tspan fill="#EEECE6">/</tspan>  SEALED
     </text>
-    <text x="0" y="15" font-size="11" font-weight="400" fill="#9FB5AD" letter-spacing="1.1">WHEN → THEN   [UNIT · HTTP · E2E]</text>
+    <text x="0" y="16" font-size="12" font-weight="400" fill="#9FB5AD" letter-spacing="0.9">WHEN → THEN   [UNIT · HTTP · E2E]</text>
   </g>
 
   <!-- ==================== 4. FOOTER STATUS BAR ==================== -->
   <line x1="36" y1="398" x2="1164" y2="398" stroke="#383B3D" stroke-width="1" />
-  <g class="mono" font-size="11.5">
+  <g class="mono" font-size="12">
     <text x="36" y="421" fill="#F0B65E" font-weight="600">× DRIFT GUARD <tspan fill="#9A9891" font-weight="400">/ DR-E601</tspan></text>
-    <text x="600" y="421" text-anchor="middle" fill="#9A9891" letter-spacing="0.3">SIGNED CONTRACT · DECLARED CASES · VERIFIED AT RUNTIME (JUNIT 5 · NODE.JS · PYTHON 3)</text>
+    <text x="600" y="421" text-anchor="middle" fill="#9A9891" letter-spacing="0.2">SIGNED CONTRACT · DECLARED CASES · JUNIT 5 · NODE.JS · PYTHON 3</text>
     <text x="1164" y="421" text-anchor="end" fill="#58DCC3" font-weight="600">● APPROVED <tspan fill="#9A9891" font-weight="400">/ conformance@1</tspan></text>
   </g>
 </svg>

@@ -58,6 +58,10 @@ inputs:
     description: 'Optional head JUnit XML path/directory for Zero-TOML ratcheting'
     required: false
     default: ''
+  junit-waivers:
+    description: 'Optional external waiver policy JSON path for JUnit Ratchet'
+    required: false
+    default: ''
   test:
     description: 'Optional test command for Zero-TOML Base-Tests Replay against base commit tests'
     required: false
@@ -66,6 +70,14 @@ inputs:
     description: 'Fail closed (exit 1) when Base-Tests Replay is uncomparable ("true"|"false")'
     required: false
     default: 'false'
+  max-files-per-runner:
+    description: 'Optional positive integer cap on base test files replayed per runner'
+    required: false
+    default: ''
+  max-targets:
+    description: 'Optional positive integer cap on total base test targets replayed'
+    required: false
+    default: ''
   trust-root:
     description: 'Optional external OpenSSH allowed_signers path (outside .drift/) for cryptographic verification in verifier mode'
     required: false
@@ -88,8 +100,11 @@ runs:
         INPUT_EVENTS: ${{ inputs.events }}
         INPUT_JUNIT_BASE: ${{ inputs.junit-base }}
         INPUT_JUNIT_HEAD: ${{ inputs.junit-head }}
+        INPUT_JUNIT_WAIVERS: ${{ inputs.junit-waivers }}
         INPUT_TEST: ${{ inputs.test }}
         INPUT_REQUIRE_BASELINE: ${{ inputs.require-baseline }}
+        INPUT_MAX_FILES_PER_RUNNER: ${{ inputs.max-files-per-runner }}
+        INPUT_MAX_TARGETS: ${{ inputs.max-targets }}
         INPUT_MODE: ${{ inputs.mode }}
         INPUT_CROSS_VERIFY: ${{ inputs.cross-verify }}
         INPUT_PR_COMMENT: ${{ inputs.pr-comment }}
@@ -122,6 +137,12 @@ runs:
         if [ -n "${INPUT_PR_NUMBER-}" ] && ! [[ "${INPUT_PR_NUMBER}" =~ ^[1-9][0-9]*$ ]]; then
           fail "invalid pr-number '${INPUT_PR_NUMBER}' (expected positive integer)"
         fi
+        if [ -n "${INPUT_MAX_FILES_PER_RUNNER-}" ] && ! [[ "${INPUT_MAX_FILES_PER_RUNNER}" =~ ^[1-9][0-9]*$ ]]; then
+          fail "invalid max-files-per-runner '${INPUT_MAX_FILES_PER_RUNNER}' (expected positive integer)"
+        fi
+        if [ -n "${INPUT_MAX_TARGETS-}" ] && ! [[ "${INPUT_MAX_TARGETS}" =~ ^[1-9][0-9]*$ ]]; then
+          fail "invalid max-targets '${INPUT_MAX_TARGETS}' (expected positive integer)"
+        fi
         if [ "${INPUT_PR_COMMENT}" = "true" ] && [ "${GITHUB_EVENT_NAME:-}" = "pull_request_target" ]; then
           fail "security error: pr-comment=true forbidden under pull_request_target (docs/workflows/github-actions.md)"
         fi
@@ -144,6 +165,12 @@ runs:
         if { [ -n "${INPUT_JUNIT_BASE-}" ] && [ -z "${INPUT_JUNIT_HEAD-}" ]; } || { [ -z "${INPUT_JUNIT_BASE-}" ] && [ -n "${INPUT_JUNIT_HEAD-}" ]; }; then
           fail "both 'junit-base' and 'junit-head' must be set together"
         fi
+        if [ -n "${INPUT_JUNIT_WAIVERS-}" ] && { [ -z "${INPUT_JUNIT_BASE-}" ] || [ -z "${INPUT_JUNIT_HEAD-}" ]; }; then
+          fail "'junit-waivers' requires both 'junit-base' and 'junit-head'"
+        fi
+        if { [ -n "${INPUT_MAX_FILES_PER_RUNNER-}" ] || [ -n "${INPUT_MAX_TARGETS-}" ]; } && [ -z "${INPUT_TEST-}" ]; then
+          fail "'max-files-per-runner' and 'max-targets' require 'test'"
+        fi
         if [ -z "${INPUT_EVENTS-}" ] && [ -z "${INPUT_JUNIT_BASE-}" ] && [ -z "${INPUT_JUNIT_HEAD-}" ] && [ -z "${INPUT_TEST-}" ]; then
           fail "nothing configured; provide 'events', 'test', and/or both 'junit-base' and 'junit-head'"
         fi
@@ -155,6 +182,7 @@ runs:
       env:
         INPUT_JUNIT_BASE: ${{ inputs.junit-base }}
         INPUT_JUNIT_HEAD: ${{ inputs.junit-head }}
+        INPUT_JUNIT_WAIVERS: ${{ inputs.junit-waivers }}
       run: |
         set -euo pipefail
         unset GITHUB_TOKEN GH_TOKEN INPUT_GITHUB_TOKEN DRIFT_ACTIONS_TOKEN
@@ -195,6 +223,8 @@ runs:
         py_bin="$(resolve_tool python)" || { echo "drift-action: Python 3.11+ required" >&2; exit 2; }
         abs_jbase="$(_abs_path "$INPUT_JUNIT_BASE")"
         abs_jhead="$(_abs_path "$INPUT_JUNIT_HEAD")"
+        waivers_arg=()
+        [ -n "${INPUT_JUNIT_WAIVERS:-}" ] && waivers_arg=(--waivers "$(_abs_path "$INPUT_JUNIT_WAIVERS")")
         gh_out=""
         [ -n "${GITHUB_OUTPUT:-}" ] && gh_out="$(_abs_path "$GITHUB_OUTPUT")"
         summary_arg=()
@@ -206,7 +236,7 @@ runs:
         if [ -n "$gh_out" ]; then
           saved_junit="$(mktemp "${RUNNER_TEMP:-/tmp}/drift-receipt-junit.XXXXXX.json")"
           set +e
-          "$py_bin" -I -B "${act_path}/verifier/drift_junit_ratchet.py" --base "$abs_jbase" --head "$abs_jhead" --json > "$saved_junit"
+          "$py_bin" -I -B "${act_path}/verifier/drift_junit_ratchet.py" --base "$abs_jbase" --head "$abs_jhead" "${waivers_arg[@]+"${waivers_arg[@]}"}" --json > "$saved_junit"
           j_rc=$?
           set -e
           if [ -s "$saved_junit" ]; then
@@ -216,7 +246,7 @@ runs:
           fi
           exit "$j_rc"
         fi
-        "$py_bin" -I -B "${act_path}/verifier/drift_junit_ratchet.py" --base "$abs_jbase" --head "$abs_jhead" "${summary_arg[@]+"${summary_arg[@]}"}"
+        "$py_bin" -I -B "${act_path}/verifier/drift_junit_ratchet.py" --base "$abs_jbase" --head "$abs_jhead" "${waivers_arg[@]+"${waivers_arg[@]}"}" "${summary_arg[@]+"${summary_arg[@]}"}"
 
     - name: Run DRIFT Base-Tests Replay (Optional)
       id: replay
@@ -225,6 +255,8 @@ runs:
       env:
         INPUT_TEST: ${{ inputs.test }}
         INPUT_REQUIRE_BASELINE: ${{ inputs.require-baseline }}
+        INPUT_MAX_FILES_PER_RUNNER: ${{ inputs.max-files-per-runner }}
+        INPUT_MAX_TARGETS: ${{ inputs.max-targets }}
       run: |
         set -euo pipefail
         unset GITHUB_TOKEN GH_TOKEN INPUT_GITHUB_TOKEN DRIFT_ACTIONS_TOKEN
@@ -272,6 +304,8 @@ runs:
         r_args=(--repo-root "$_ORIG_PWD" --test-cmd "$INPUT_TEST" --fetch-remote origin)
         [ -n "$ev_path" ] && r_args+=(--github-event "$ev_path")
         [ "${INPUT_REQUIRE_BASELINE:-false}" = "true" ] && r_args+=(--require-baseline)
+        [ -n "${INPUT_MAX_FILES_PER_RUNNER:-}" ] && r_args+=(--max-files-per-runner "$INPUT_MAX_FILES_PER_RUNNER")
+        [ -n "${INPUT_MAX_TARGETS:-}" ] && r_args+=(--max-targets "$INPUT_MAX_TARGETS")
         if [ -n "$gh_out" ]; then
           saved_r="$(mktemp "${RUNNER_TEMP:-/tmp}/drift-receipt-replay.XXXXXX.json")"
           set +e
@@ -446,6 +480,12 @@ runs:
         esac
         if [ -n "${INPUT_PR_NUMBER-}" ] && ! [[ "${INPUT_PR_NUMBER}" =~ ^[1-9][0-9]*$ ]]; then
           fail "invalid pr-number '${INPUT_PR_NUMBER}' (expected positive integer)"
+        fi
+        if [ -n "${INPUT_MAX_FILES_PER_RUNNER-}" ] && ! [[ "${INPUT_MAX_FILES_PER_RUNNER}" =~ ^[1-9][0-9]*$ ]]; then
+          fail "invalid max-files-per-runner '${INPUT_MAX_FILES_PER_RUNNER}' (expected positive integer)"
+        fi
+        if [ -n "${INPUT_MAX_TARGETS-}" ] && ! [[ "${INPUT_MAX_TARGETS}" =~ ^[1-9][0-9]*$ ]]; then
+          fail "invalid max-targets '${INPUT_MAX_TARGETS}' (expected positive integer)"
         fi
         if [ "${INPUT_PR_COMMENT}" = "true" ] && [ "${GITHUB_EVENT_NAME:-}" = "pull_request_target" ]; then
           fail "security error: pr-comment=true forbidden under pull_request_target (docs/workflows/github-actions.md)"

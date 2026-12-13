@@ -86,8 +86,8 @@ drift-verify .drift/contracts --config .drift/config.toml --events .drift/events
 
 - [DRIFT Repository](https://github.com/rad-ox/drift)
 - [Polyglot Bridges & Observation Protocol](https://github.com/rad-ox/drift/blob/main/docs/bridges.md)
-- [DRIFT Practical Guide](https://github.com/rad-ox/drift/blob/main/GUIDE.md)
-- [Installation Guide](https://github.com/rad-ox/drift/blob/main/INSTALL.md)
+- [DRIFT Practical Guide](https://github.com/rad-ox/drift/blob/main/docs/GUIDE.md)
+- [Installation Guide](https://github.com/rad-ox/drift/blob/main/docs/INSTALL.md)
 - [Issue Tracker](https://github.com/rad-ox/drift/issues)
 
 ## License

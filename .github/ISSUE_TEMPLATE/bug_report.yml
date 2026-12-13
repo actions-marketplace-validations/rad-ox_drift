@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Thank you for reporting an issue with DRIFT.
-        **Security Note:** Please do **not** report security vulnerabilities in public issues. Follow [`SECURITY.md`](https://github.com/rad-ox/drift/blob/main/SECURITY.md) to submit a private advisory.
+        **Security Note:** Please do **not** report security vulnerabilities in public issues. Follow [`SECURITY.md`](https://github.com/rad-ox/drift/blob/main/.github/SECURITY.md) to submit a private advisory.
 
   - type: dropdown
     id: component

@@ -384,8 +384,9 @@ def run_drift_cli_runner(argv, resolve_selected_files):
             id_rx = re.compile('[\'"](?:' + '|'.join(re.escape(c) for c in missing) + ')[\'"]')
             skip = {'.git', '.drift', '.drift-work', '__pycache__', '.venv', 'target', '.build'}
             for p in sorted(area.rglob('*.py')):
-                if not any(part in skip for part in p.parts) and (p.name.startswith('test_') or p.name.endswith('_test.py')):
-                    rel = p.relative_to(area).as_posix()
+                relative = p.relative_to(area)
+                if not skip.intersection(relative.parts) and (p.name.startswith('test_') or p.name.endswith('_test.py')):
+                    rel = relative.as_posix()
                     if (g_rx is not None and g_rx.match(rel)) or id_rx.search(p.read_text(encoding='utf-8', errors='ignore')): test_files.add(rel)
     cfg_p = state_area / '.drift' / 'config.toml'
     need_mut = force_mut or (cfg_p.is_file() and bool(re.search(r'(?m)^\s*proof\s*=\s*"killed"', rd(cfg_p))))

@@ -64,7 +64,7 @@ python3 verifier/drift_verify.py example/.drift/contracts \
 
 In our public CI ([`.github/workflows/verify.yml`](.github/workflows/verify.yml)), every positive and gate pass/fail adversarial scenario (Scenarios A–G & I) is checked by **both** `drift gate` and `python3 verifier/drift_verify.py`, asserting identical verdicts; Scenario H additionally asserts advisory `oracle.self_stubbed` triage on `drift gate --explain` and `.meta.json` provenance.
 
-[`verifier/manifest.json`](verifier/manifest.json) inventories the 23-module verdict core, its module roles, and import edges. Run `python3 -I -B verifier/verifier_manifest.py --check` to compare it with the Python source structure. It contains no content digests and does not authenticate release archives; for that, use signed archive checksums, OpenSSH signatures, and TUF metadata (see [installation](INSTALL.md)).
+[`verifier/manifest.json`](verifier/manifest.json) inventories the 23-module verdict core, its module roles, and import edges. Run `python3 -I -B verifier/verifier_manifest.py --check` to compare it with the Python source structure. It contains no content digests and does not authenticate release archives; for that, use signed archive checksums, OpenSSH signatures, and TUF metadata (see [installation](docs/INSTALL.md)).
 
 [`drift_base_replay.py`](verifier/drift_base_replay.py), [`drift_base_authority.py`](verifier/drift_base_authority.py), and [`drift_blackbox_observer.py`](verifier/drift_blackbox_observer.py) are [companion tools](docs/workflows/github-actions.md#standalone-verifier-companions), not part of the verdict core. They replay tests, stage base authority, or capture boundary observations; they do not decide contract proof verdicts.
 

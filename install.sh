@@ -639,6 +639,11 @@ fi
 for f in install.sh VERSION INSTALL.md INSTALL.it.md SHA256SUMS; do
 	[ ! -f "$here/$f" ] || run cp "$here/$f" "$data/$f"
 done
+if [ ! -e "$here/SHA256SUMS" ]; then
+	for f in INSTALL.md INSTALL.it.md; do
+		[ ! -f "$here/docs/$f" ] || run cp "$here/docs/$f" "$data/$f"
+	done
+fi
 
 install_skill_dir() { # target_skills_root
 	for sname in drift drift-review; do

@@ -153,6 +153,12 @@ def _detect_redundancy_erosion(
     return out
 
 
+_WRITES_STATE_GAP = (
+    "writes=[] declared without before/after persistent-state measurement "
+    "(consider a second readback check)"
+)
+
+
 def _evaluate_case_states(
     contract: dict[str, Any],
     active_events: list[dict[str, Any]],
@@ -170,13 +176,31 @@ def _evaluate_case_states(
         if isinstance(case_meta, dict) and "status" in case_meta:
             continue
         case_events = by_case.get(case_id, ())
+        then_keys = sorted((case_meta.get("then") or {}).keys()) if isinstance(case_meta, dict) else []
+        eff_writes = (
+            case_meta.get("writes")
+            if isinstance(case_meta, dict) and "writes" in case_meta
+            else contract.get("scope_writes")
+        )
+        promises_no_writes = isinstance(eff_writes, list) and len(eff_writes) == 0
         for level in case_meta.get("at") or ["*"]:
             covered = case_events if level == "*" else [ev for ev in case_events if ev["level"] == level]
-            any_obs = any(
-                ev["outcome"] == "passed"
-                and case_id not in ev["red"]
-                and case_id in (ev.get("observations") or {})
+            obs_envs = [
+                ev["observations"][case_id]
                 for ev in covered
+                if ev["outcome"] == "passed"
+                and case_id not in ev["red"]
+                and isinstance(ev.get("observations"), dict)
+                and case_id in ev["observations"]
+                and isinstance(ev["observations"][case_id], dict)
+            ]
+            any_obs = bool(obs_envs)
+            obs_vals: dict[str, Any] = {}
+            for env in obs_envs:
+                if isinstance(env.get("payload"), dict):
+                    obs_vals.update(env["payload"])
+            has_frame_writes = any(
+                isinstance((env.get("frame") or {}).get("writes"), list) for env in obs_envs
             )
             tests = sorted({ev["test"] for ev in covered})
             failing = sorted({ev["test"] for ev in covered if case_id in ev["red"] or ev["outcome"] != "passed"})
@@ -203,7 +227,22 @@ def _evaluate_case_states(
                     state = "verified"
                 else:
                     state = "bound"
-            results.append({"case": case_id, "level": level, "state": state, "tests": tests, "failing": failing, "_obs": any_obs})
+            state_gap = (
+                _WRITES_STATE_GAP
+                if (promises_no_writes and state in ("verified", "bound") and not has_frame_writes)
+                else ""
+            )
+            results.append({
+                "case": case_id,
+                "level": level,
+                "state": state,
+                "tests": tests,
+                "failing": failing,
+                "_obs": any_obs,
+                "_then": then_keys,
+                "_obs_vals": obs_vals,
+                "_state_gap": state_gap,
+            })
 
     return results, has_orphan
 
@@ -380,7 +419,25 @@ def evaluate_contract_impl(
             erosions = _detect_redundancy_erosion(before_verdict.get("results") or [], results_raw, reused_reqs > 0)
     if erosions and _block_redundancy_erosion(pol) and "proof.redundancy_eroded" not in reasons:
         reasons.append("proof.redundancy_eroded")
-    results = [{"case": r["case"], "level": r["level"], "state": r["state"], "tests": r["tests"]} for r in results_raw]
+    results = [
+        {
+            "case": r["case"],
+            "level": r["level"],
+            "state": r["state"],
+            "tests": r["tests"],
+            **(
+                {
+                    "promised_fields": r["_then"],
+                    "observed_fields": sorted(r["_obs_vals"]),
+                    "observed_values": r["_obs_vals"],
+                }
+                if r.get("_obs_vals")
+                else {}
+            ),
+            **({"state_gap": r["_state_gap"]} if r.get("_state_gap") else {}),
+        }
+        for r in results_raw
+    ]
 
     exp_sref = (expected_subject or {}).get("artifact_ref", "")
     p_rsn, pend_b, p_sum = evaluate_contract_budgets(

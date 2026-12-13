@@ -1,6 +1,6 @@
 # Installing DRIFT Assurance
 
-**English** · [Italiano](INSTALL.it.md) · [Practical Guide](GUIDE.md) · [Editions](EDITIONS.md)
+**English** · [Italiano](INSTALL.it.md) · [Practical Guide](GUIDE.md) · [Editions](../EDITIONS.md)
 
 DRIFT Assurance (`rad-ox/drift`) is the release gate for owner-approved behaviour contracts and verifiable proofs, not Pact's Drift ([provider API drift checker, May 22, 2026](https://docs.pact.io/blog/2026/05/22/pact-open-source-update-may-2026)). The CLI command `drift`, package names, and repository URLs are unchanged.
 
@@ -14,6 +14,8 @@ needs no administrator rights, installs offline from an extracted release
 archive, and one command removes everything it installed. Installation from
 a clone without local binaries downloads the matching release archive.
 
+Setting up GitHub Actions instead? The [one-page CI quickstart](workflows/github-actions.md#quickstart-choose-your-ci-mode-1-page-copy-paste) starts with the MIT verifier, which needs no local CLI installation.
+
 ## In short
 
 | | Ubuntu and other Linux | macOS (Apple Silicon & Intel) | Windows 10 and 11 |
@@ -25,7 +27,7 @@ a clone without local binaries downloads the matching release archive.
 
 > **Installing directly from the public GitHub repository (`rad-ox/drift`) or `skills.sh`:**
 > - **Repository clone**: run `./install.sh` on Linux or macOS, or `.\install.cmd` on Windows, directly from the repository root (the installer downloads the matching platform archive from GitHub Releases and fails closed on `SHA256SUMS`, the pinned `release/RELEASE_SIGNERS` OpenSSH signature, and `release/tuf/root.json` TUF metadata; set `DRIFT_ALLOW_UNVERIFIED_DOWNLOAD=1` only to opt out when local trust roots are absent).
-> - **`skills.sh` (`npx skills add rad-ox/drift`)**: the installed skill bundles `scripts/install-cli.sh` (Linux/macOS), `scripts/install-cli.ps1` (Windows), and the pinned `scripts/RELEASE_SIGNERS` trust root; on first use they verify both the detached OpenSSH `SHA256SUMS.sig` signature (requiring `ssh-keygen`) and the exact 64-hex `SHA256SUMS` digest before extracting (TUF metadata verification remains clone-only via `./install.sh` / `.\install.cmd`; setting `DRIFT_ALLOW_UNVERIFIED_DOWNLOAD=1` bypasses only the OpenSSH signature check, never `SHA256SUMS`).
+> - **`skills.sh` (`npx skills add rad-ox/drift`)**: installs only the pure Agent Skills (`skills/drift` and `skills/drift-review`, with no bundled downloaders so the agent never installs binaries autonomously). Install the `drift` CLI separately by running `./install.sh` / `.\install.cmd` (full SHA-256 + OpenSSH + TUF verification) or the root-level `sh install-cli.sh` (Linux/macOS) / `install-cli.ps1` (Windows), which fail closed on `release/RELEASE_SIGNERS` (`SHA256SUMS.sig` via `ssh-keygen`) and the exact 64-hex `SHA256SUMS` digest (`DRIFT_ALLOW_UNVERIFIED_DOWNLOAD=1` bypasses only the OpenSSH signature check, never `SHA256SUMS`).
 
 Obtain the archive (and `SHA256SUMS`, when distributed alongside it) through a
 trusted channel; each archive also carries an internal `SHA256SUMS` covering

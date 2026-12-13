@@ -57,9 +57,10 @@ id, and reruns then collapse them.
   - in a non-ignored Git worktree, captures a Git tree snapshot through a
     temporary copy of `.git/index` and passes `-Ddrift.snapshot`, so each
     shard's `.meta.json` records `snapshot`;
-  - with `-Ddrift.fresh=true`, removes old event shards and inventories before
-    a full run; it cannot be combined with `drift.changed`, `drift.base` or an
-    explicit `drift.select`;
+  - with `-Ddrift.fresh=true`, clears only regenerable prior proof shards and
+    inventories under `target/drift/events` (never source, contracts, or system
+    state) before a full run; it cannot be combined with `drift.changed`,
+    `drift.base` or an explicit `drift.select`;
   - with `-Ddrift.changed=path1,path2` and prior events, runs `drift select` on
     `.drift/contracts`, sets `-Ddrift.select=target/drift/select.json` and
     marks the narrowed run as feedback only;

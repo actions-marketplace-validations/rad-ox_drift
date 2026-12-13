@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import { createItemServer } from './server.mjs';
@@ -22,6 +23,16 @@ test('GET /items/{id} satisfies item-get contract', async (t) => {
       { contract: 'item-get', t, cases: ['found', 'not-found', 'bad-id'], level: 'http' },
       async (d) => {
         const found = await sendRequest(base, d.when('found', 'request'));
+        // 1. Body id check (detects wrong id returned for /items/1)
+        assert.equal(found.body.id, '1');
+        // 2. Second GET readback (partial check for writes = [] — catches destructive reads,
+        //    though identical responses cannot rule out unseen side effects)
+        const foundRepeat = await sendRequest(base, d.when('found', 'request'));
+        assert.equal(foundRepeat.status, 200);
+        assert.deepEqual(foundRepeat.body, found.body);
+        // 3. Boundary check on /items/0 (catches parser accepting 0 as a positive integer)
+        const zero = await sendRequest(base, 'GET /items/0');
+        assert.equal(zero.status, 400);
         await d.check('found', { status: found.status, name: found.body.name });
 
         const missing = await sendRequest(base, d.when('not-found', 'request'));

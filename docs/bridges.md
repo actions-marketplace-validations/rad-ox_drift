@@ -246,11 +246,31 @@ fn test_returns_existing_item() {
 		level:    'http'
 	}, fn (mut ctx drift_v.DriftContext) ! {
 		payload := send(ctx.when_str('found', 'request')!)
-		ctx.check_projection('found', payload)!
+		ctx.check_struct('found', payload)!
 	}) or { panic(err) }
 	assert res == 'passed'
 }
 ```
+
+Pass a V struct (including nested structs, arrays, and maps) to
+`check_struct`, or pass `json2.Any` to `check_value`. Both check the same
+projections as `check_projection`, which takes a JSON string. Observation
+evidence keeps the fields needed by the contract, preserves wide integers,
+and escapes application keys beginning with `$`. The projected wire payload
+is capped at 4,096 bytes; `DRIFT_STRICT_OBS=1` makes omission an error.
+
+For incoming seams, call
+`ctx.check_seam_bounds(case_id, producer_id, producer_case, execute, '')!`.
+The empty directory argument uses `DRIFT_RESOLVED`. The callback takes each
+compiled producer stub as JSON and returns the actual consumer output as
+JSON. Failures include the offending stub. During mutation replay a targeted
+incoming fault is substituted for the control variants. Assert on the
+consumer's handling of that reply, not on the stub alone.
+
+With the Pro or Enterprise CLI, `drift run -- v test path/to/item_test.v`
+checks statically resolvable case IDs and flat JSON literals before
+launching the explicitly selected test file. Computed payloads and typed
+structures still use runtime checks.
 
 ```bash
 drift show .drift/contracts --as json --out .drift-work/resolved
@@ -328,4 +348,17 @@ For each executed probe, `drift bridge certify` exclusively creates a private ow
 - **Sanitized environment:** strips `SSH_*`, `GITHUB_*`, `AWS_*`, `AZURE_*`, `GCP_*`, `NPM_*`, `DRIFT_*`, and `*_TOKEN`/`*_SECRET`/`*_KEY`/`*_PASSWORD`/`*_CREDENTIAL` variables before injecting only `DRIFT_RESOLVED`, `DRIFT_EVENTS`, `DRIFT_CERTIFY_STIMULUS`, `DRIFT_CERTIFY_PROBE`, `DRIFT_CERTIFY_PLAN`, `DRIFT_CERTIFY_VIEW` (plus `DRIFT_STRICT_WHEN=1` on strict-`when` probes and `DRIFT_PLAN_ONLY=1` for `plan_only` adapters).
 - **Bounded execution & teardown:** enforces `--timeout-ms` (default `15000` ms) and a 256 KiB combined stdout/stderr cap through process-group teardown and pipe drain, and terminates any lingering background descendants in the adapter's process group when a probe ends.
 - **Kernel & verifier rejudgment:** every emitted `.jsonl` shard and `.meta.json` sidecar (bounded regular non-symlink files) is parsed and rejudged directly by the V kernel (`prove`, `gate`, and the observation oracle). Passing `--with-verifier` resolves `DRIFT_VERIFIER` or the packaged `drift_verify.py` (never an untrusted arbitrary working directory), validates its complete JSON response and exit-code consistency on every probe with emitted evidence, and fails closed if `drift_verify.py` is unavailable, malformed, or disagrees with the kernel verdict.
+
+## Vendored Bridge Provenance & CLI Compatibility Check (`drift bridge check`, Free)
+
+Repositories that vendor a copy of a bridge (for example under `tools/drift/bridges/<bridge>/` with a `PROVENANCE.sha256` manifest and sibling `tools/drift/cli-version`) can verify integrity and CLI compatibility without modifying any files:
+
+```sh
+drift bridge check
+drift bridge check path/to/repo --as json
+drift bridge check tools/drift/bridges/drift_v --cli-version tools/drift/cli-version --json
+```
+
+`drift bridge check` is strictly read-only (no network access, no auto-updating). It rejects path traversal or symlinks in `PROVENANCE.sha256`, verifies every listed SHA-256 digest, flags missing, mismatched, or unlisted bridge files, and compares the pinned `cli-version` against the installed `drift` version (`exact` / `patch_drift` pass; `minor_mismatch`, `major_mismatch`, or `invalid` exit `1`). Output schema: `drift.bridge-check/1`.
+
 

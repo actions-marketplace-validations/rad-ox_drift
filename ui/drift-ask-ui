@@ -1305,8 +1305,66 @@ def build_ui_request_v2(base_req: dict, surface: dict, packet: dict) -> dict:
     return env
 
 
+CONFIG_TARGET = ".drift/config.toml"
+
+
+def area_selectors(area: Path, selectors: list[str]) -> list[str]:
+    result = []
+    for selector in selectors:
+        path = (area / selector).resolve()
+        start = path if path.is_dir() else path.parent
+        if not path.is_relative_to(area) or find_area(start) != area:
+            fail("desktop approval requires selectors from the same adopted area")
+        if path != area / CONFIG_TARGET or not path.is_file():
+            result.append(selector)
+    if not result:
+        fail("desktop approval needs at least one contract selector alongside config.toml")
+    return result
+
+
+def config_check(drift_bin: str, area: Path) -> tuple[dict, list]:
+    proc = subprocess.run([drift_bin, "check", CONFIG_TARGET, "--json"], cwd=area, capture_output=True, text=True)
+    if proc.returncode in (0, 1):
+        try:
+            doc = json.loads(proc.stdout)
+            [report] = doc["files"]
+            findings = report["findings"]
+            if doc["ok"] or findings:
+                return report["config_approval"], findings
+        except (ValueError, KeyError, TypeError):
+            pass
+    fail(f"{CONFIG_TARGET}: drift check did not return valid config approval data: {proc.stderr.strip() or proc.stdout.strip()}")
+
+
+def pending_config(drift_bin: str, area: Path) -> dict | None:
+    path = area / CONFIG_TARGET
+    if not path.exists() and not path.is_symlink():
+        return None
+    if not path.is_file() or path.resolve() != path:
+        fail(f"{CONFIG_TARGET}: area config must be a regular file without symlinks")
+    try:
+        original = path.read_bytes()
+        summary, findings = config_check(drift_bin, area)
+        if path.read_bytes() != original:
+            fail(f"{CONFIG_TARGET}: config changed during check")
+    except OSError as exc:
+        fail(f"{CONFIG_TARGET}: cannot read area config: {exc}")
+    state = summary["state"]
+    if state == "current" and not findings:
+        return None
+    if state not in ("absent", "stale") or any(f["code"] != "DR-E601" for f in findings):
+        fail(f"{CONFIG_TARGET}: invalid area config: {json.dumps(findings, ensure_ascii=False)}")
+    return {**summary, "path": CONFIG_TARGET, "ref": "sha256:" + hashlib.sha256(original).hexdigest()}
+
+
 def inspect_target_states(drift_bin: str, area: Path, targets: list[str]) -> dict[str, str]:
     out: dict[str, str] = {}
+    if CONFIG_TARGET in targets:
+        targets = [t for t in targets if t != CONFIG_TARGET]
+        try:
+            out[CONFIG_TARGET] = config_check(drift_bin, area)[0]["state"]
+        except SystemExit:
+            out[CONFIG_TARGET] = "unknown"
     if not targets:
         return out
     st_proc = subprocess.run([drift_bin, "status", *targets, "--detail", "guided", "--json"], cwd=str(area), capture_output=True, text=True)
@@ -1319,6 +1377,57 @@ def inspect_target_states(drift_bin: str, area: Path, targets: list[str]) -> dic
         except Exception:
             pass
     return out
+
+
+def approval_diagnostics(proc: subprocess.CompletedProcess[str]) -> str:
+    return "\n".join(part for part in (proc.stdout.strip(), proc.stderr.strip()) if part)
+
+
+BLOCKING_FLOW_KINDS = {
+    "resource.dead_write", "resource.write_conflict", "resource.projection_conflict",
+    "surface.duplicate", "code.forbidden_import",
+}
+
+
+def preflight_report(drift_bin: str, area: Path, args: list[str], field: str) -> list:
+    env = dict(os.environ, DRIFT_NO_CACHE="1", DRIFT_NO_OPS_LOG="1")
+    proc = subprocess.run([drift_bin, *args], cwd=area, env=env, capture_output=True, text=True)
+    if proc.returncode not in (0, 1):
+        fail(f"preflight drift {args[0]} failed: {approval_diagnostics(proc)}")
+    try:
+        doc = json.loads(proc.stdout)
+        if type(doc["ok"]) is bool and isinstance(doc[field], list):
+            return doc[field]
+    except (ValueError, KeyError, TypeError):
+        pass
+    fail(f"preflight drift {args[0]} did not return valid {field} JSON")
+
+
+def structural_issues(drift_bin: str, area: Path, args: list[str]) -> list[dict]:
+    return [
+        {**finding, "file": report["file"]}
+        for report in preflight_report(drift_bin, area, args, "files")
+        for finding in report["findings"]
+        if finding["code"].startswith("DR-E") and finding["code"] not in ("DR-E601", "DR-E602")
+    ]
+
+
+def flow_issues_for(area: Path, issues: list, targets: list[str]) -> list[dict]:
+    paths = {(area / path).resolve() for path in targets}
+    return [
+        issue for issue in issues if issue["kind"] in BLOCKING_FLOW_KINDS
+        and any((area / file).resolve() in paths for file in (
+            [issue["file"]] if "file" in issue else issue["files"]
+        ))
+    ]
+
+
+def preflight_blocked(issues: list[dict], args: list[str]) -> int:
+    print(json.dumps({
+        "schema": "drift.ui-result/1", "status": "preflight_blocked",
+        "approval_writes": 0, "issues": issues, "next_command": shlex.join(["drift", *args]),
+    }, sort_keys=True))
+    return 1
 
 
 def narrow_non_delta_selectors(drift_bin: str, area: Path, selectors: list[str]) -> list[str]:
@@ -1398,10 +1507,8 @@ def main() -> int:
         req_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         os.chmod(req_dir, 0o700)
         (req_dir / "state").write_text("cancelled\n", encoding="utf-8")
-        try:
-            (req_dir / "sentinel").unlink(missing_ok=True)
-        except Exception:
-            pass
+        for marker in ("sentinel", "area"):
+            (req_dir / marker).unlink(missing_ok=True)
         print(json.dumps({"approval_writes": 0, "request_id": req_id, "schema": "drift.ui-result/1", "status": "cancelled"}, sort_keys=True))
         return 0
 
@@ -1448,12 +1555,19 @@ def main() -> int:
     if os.environ.get("DRIFT_EDITION") == "free":
         caps.discard("incremental_baseline")
         caps.discard("fleet_analytics")
+        caps.discard("flow_refactor")
         edition = "free"
 
     help_proc = subprocess.run([drift_bin, "help", "--json"], cwd=str(area), capture_output=True, text=True)
     if help_proc.returncode != 0 or "drift.review-snapshot/1" not in help_proc.stdout or "drift.guided/1" not in help_proc.stdout:
         fail("installed drift CLI lacks required guided/review-snapshot protocols", 2)
 
+    check_args = ["check", *selectors, "--json"]
+    selectors = area_selectors(area, selectors)
+    issues = structural_issues(drift_bin, area, check_args)
+    if issues:
+        return preflight_blocked(issues, check_args)
+    config_item = pending_config(drift_bin, area)
     git_bin = shutil.which("git")
     has_git_head = False
     if git_bin:
@@ -1462,21 +1576,36 @@ def main() -> int:
     use_delta = ("incremental_baseline" in caps) and has_git_head
     eff_selectors = selectors if use_delta else narrow_non_delta_selectors(drift_bin, area, selectors)
 
-    rev_cmd = [drift_bin, "review", *eff_selectors]
-    if use_delta:
-        rev_cmd.extend(["--base", "HEAD", "--delta"])
-    rev_cmd.extend(["--detail", "guided", "--as", "json"])
+    def guided_review():
+        rev_cmd = [drift_bin, "review", *eff_selectors]
+        if use_delta:
+            rev_cmd.extend(["--base", "HEAD", "--delta"])
+        rev_cmd.extend(["--detail", "guided", "--as", "json"])
+        proc = subprocess.run(rev_cmd, cwd=area, capture_output=True, text=True)
+        if proc.returncode not in (0, 1):
+            fail(proc.stderr.strip() or "drift review invocation failed", 2)
+        try:
+            return proc, json.loads(proc.stdout)
+        except ValueError as exc:
+            fail(f"drift review returned invalid guided JSON: {exc}", 2)
 
-    rev_proc = subprocess.run(rev_cmd, cwd=str(area), capture_output=True, text=True)
-    if rev_proc.returncode == 2:
-        fail(rev_proc.stderr.strip() or "drift review invocation failed", 2)
-    try:
-        report = json.loads(rev_proc.stdout)
-    except Exception as exc:
-        fail(f"drift review returned invalid guided JSON: {exc}", 2)
+    flow_args = ["sweep", "check", ".drift/contracts", "--root", str(area), "--flow", "--json"]
+    flow_ran = "flow_refactor" in caps and (area / ".drift/contracts").is_dir()
+    flow_report = preflight_report(drift_bin, area, flow_args, "issues") if flow_ran else []
+
+    rev_proc, report = guided_review()
+    if config_item and use_delta and not (report.get("review_snapshot") or {}).get("targets"):
+        use_delta = False
+        rev_proc, report = guided_review()
 
     area_ref = str(report.get("area_ref") or hashlib.sha256(str(area).encode("utf-8")).hexdigest())
     snap = report.get("review_snapshot") or {}
+    contract_targets = [str(t["path"]) for t in (snap.get("targets") or []) if t.get("path")]
+    if contract_targets:
+        area_selectors(area, contract_targets)
+    issues = flow_issues_for(area, flow_report, contract_targets)
+    if issues:
+        return preflight_blocked(issues, flow_args)
     rev_ref = str(snap.get("review_ref") or "")
     ident_basis = rev_ref if rev_ref else hashlib.sha256(json.dumps(report.get("decisions") or [], sort_keys=True).encode("utf-8")).hexdigest()
     candidate_key = hashlib.sha256(f"{area_ref}:{ident_basis}".encode("utf-8")).hexdigest()[:24]
@@ -1488,9 +1617,19 @@ def main() -> int:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(rev_proc.stdout)
         next_cmd = ""
+        if config_item:
+            approvers = ", ".join(config_item.get("approvers") or []) or "not restricted"
+            print(
+                f"Pending config: {config_item['path']} ({config_item['state']}; "
+                f"pack={config_item.get('pack') or 'none'}, proof={config_item.get('proof') or 'default'}, "
+                f"approvers={approvers}, ref={config_item['ref']}). "
+                "--expect-config pins exact file bytes only; review both .drift/config.toml and the snapshot before running Next command.",
+                file=sys.stderr,
+            )
         if rev_ref:
             who = owner if owner else "<owner>"
-            next_cmd = f"drift approve --reviewed {shlex.quote(str(fb_snap))} --expect-review {shlex.quote(rev_ref)} --by {shlex.quote(who)}"
+            cfg_flag = f" --expect-config {shlex.quote(config_item['ref'])}" if config_item else ""
+            next_cmd = f"drift approve --reviewed {shlex.quote(str(fb_snap))} --expect-review {shlex.quote(rev_ref)}{cfg_flag} --by {shlex.quote(who)}"
         payload = {
             "approval_writes": 0,
             "next_command": next_cmd,
@@ -1501,6 +1640,8 @@ def main() -> int:
             "snapshot_file": str(fb_snap),
             "status": "fallback",
         }
+        if config_item:
+            payload["config_approval"] = config_item
         print(json.dumps(payload, sort_keys=True))
         if next_cmd:
             print(f"Next command: {next_cmd}", file=sys.stderr)
@@ -1537,7 +1678,9 @@ def main() -> int:
             return block_stepup("passkey_blocked_ui_disabled")
         return fallback_out("ui_disabled")
 
-    if str(report.get("next_actor") or "") != "user":
+    if str(report.get("next_actor") or "") != "user" and not (config_item and contract_targets):
+        for reason in report.get("blocking_reasons") or []:
+            print(reason, file=sys.stderr)
         print(
             json.dumps(
                 {
@@ -1553,13 +1696,14 @@ def main() -> int:
         )
         return 0 if report.get("ok") else 1
 
-    req_dir = rt / "requests" / attempt_id
-    req_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(req_dir, 0o700)
+    requests = rt / "requests"
+    requests.mkdir(mode=0o700, exist_ok=True)
+    req_dir = requests / attempt_id
+    req_dir.mkdir(mode=0o700)
     state_file = req_dir / "state"
     state_file.write_text("pending\n", encoding="utf-8")
     sentinel_file = req_dir / "sentinel"
-    sentinel_file.write_text(f"{os.getpid()}\n", encoding="utf-8")
+    area_file = req_dir / "area"
 
     snap_file = req_dir / "review.json"
     fd_s = os.open(str(snap_file), os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
@@ -1581,10 +1725,8 @@ def main() -> int:
     cap_file = os.environ.get("DRIFT_UI_CAPTURE_FILE", "").strip()
     backend_kind, backend_target, backend_reason = ("capture", "", "capture") if cap_file else resolve_backend(here, mode, ui_cfg)
     if passkey_cfg["enabled"] and passkey_cfg["required"] and backend_kind not in ("web-deck", "custom", "capture"):
-        sentinel_file.unlink(missing_ok=True)
         return block_stepup("surface_unsupported_for_passkey")
     if not cap_file and not backend_kind:
-        sentinel_file.unlink(missing_ok=True)
         return fallback_out(backend_reason)
 
     sentinel_for_req = str(sentinel_file)
@@ -1596,8 +1738,9 @@ def main() -> int:
 
     ws_meta = resolve_workspace_identity(area)
     surface = load_surface_descriptor(ui_cfg, backend_kind)
+    if config_item and int(surface["tier"]) < 2:
+        return block_stepup("config_approval_requires_tier_2")
     if passkey_cfg["enabled"] and passkey_cfg["required"] and int(surface.get("tier", 0)) < 2:
-        sentinel_file.unlink(missing_ok=True)
         return block_stepup("surface_tier_below_2_for_passkey")
     use_v2 = "drift.ui-request/2" in surface["protocols"]
 
@@ -1617,6 +1760,8 @@ def main() -> int:
         sentinel_for_req,
         prev_hashes,
     )
+    if config_item:
+        base_req["config_approval"] = config_item
     wave_forecast = compute_wave_forecast(drift_bin, area, caps, edition, int(base_req.get("targets_count") or 1))
     if wave_forecast is not None:
         base_req["wave_forecast"] = wave_forecast
@@ -1649,7 +1794,6 @@ def main() -> int:
                 if backend_kind == "web-deck":
                     base_req["_predict_sealed"] = predict_reveal
             except Exception as exc:
-                sentinel_file.unlink(missing_ok=True)
                 fail(f"invalid [ui.predict] receipt or record: {exc}", 2)
     decision_packet = None
     packet_ref = ""
@@ -1659,6 +1803,12 @@ def main() -> int:
         ui_req = build_ui_request_v2(base_req, surface, decision_packet)
     else:
         ui_req = base_req
+    if "flow_refactor" not in caps:
+        note = "flow coherence not evaluated in this edition"
+        ui_req["flow_note"] = note
+        if "claim_limits" in ui_req:
+            ui_req["claim_limits"].append(note)
+            ui_req["kernel_banner"] += f"  |  {note}"
     req_file = req_dir / "request.json"
     res_file = req_dir / "gesture.json"
     res_file.unlink(missing_ok=True)
@@ -1667,7 +1817,6 @@ def main() -> int:
         fh.write(json.dumps(ui_req, ensure_ascii=False, sort_keys=True))
 
     if cap_file:
-        sentinel_file.unlink(missing_ok=True)
         pub_cap = {k: v for k, v in ui_req.items() if k != "_predict_sealed"}
         with open(cap_file, "a", encoding="utf-8") as cf:
             cf.write(json.dumps(pub_cap, sort_keys=True) + "\n")
@@ -1675,6 +1824,11 @@ def main() -> int:
         return 0
 
     try:
+        fd_area = os.open(area_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        with os.fdopen(fd_area, "w", encoding="ascii") as fh:
+            os.fchmod(fh.fileno(), 0o600)
+            fh.write(hashlib.sha256(str(area.resolve()).encode("utf-8")).hexdigest())
+        sentinel_file.write_text(f"{os.getpid()}\n", encoding="utf-8")
         if backend_kind == "custom":
             r_proc = subprocess.run([backend_target, str(req_file), str(res_file)], cwd=str(area), timeout=timeout_s + 25 if timeout_s else None)
         elif backend_kind == "wsl-popup":
@@ -1686,10 +1840,10 @@ def main() -> int:
         else:
             return fallback_out("unsupported_backend")
     except subprocess.TimeoutExpired:
-        sentinel_file.unlink(missing_ok=True)
         return fallback_out("renderer_timeout")
     finally:
         sentinel_file.unlink(missing_ok=True)
+        area_file.unlink(missing_ok=True)
 
     if r_proc.returncode != 0 or not res_file.is_file():
         return fallback_out("renderer_busy_or_unavailable" if r_proc.returncode in (3, 10) else "renderer_failed")
@@ -1870,7 +2024,12 @@ def main() -> int:
                     return reject_zero_writes(f"surface tier {surf_tier} below group required_tier {g_req}; step_up required")
                 selected_group_objs.append(gobj)
 
-    targets = [str(t.get("path")) for t in (snap.get("targets") or []) if t.get("path")]
+    if not contract_targets or any(not g.get("targets") for g in selected_group_objs):
+        return reject_zero_writes("joint approval needs at least one confirmed contract" if config_item else "approval needs at least one confirmed contract")
+    if config_item and gesture.get("confirmed_config_ref") != config_item["ref"]:
+        return reject_zero_writes("pending area config.toml requires explicit confirmation")
+    config_args = ["--expect-config", config_item["ref"]] if config_item else []
+    targets = [CONFIG_TARGET, *contract_targets] if config_item else contract_targets
     verified_webauthn_rec = None
     if passkey_cfg["enabled"]:
         pk_ass = gesture.get("passkey_assertion")
@@ -1887,7 +2046,7 @@ def main() -> int:
                 return reject_zero_writes("webauthn.verifier_or_credentials_unavailable")
             creds_doc = json.loads(creds_p.read_text(encoding="utf-8"))
             nl_p = Path(passkey_cfg["nonce_ledger"]) if passkey_cfg["nonce_ledger"] else (rt / "webauthn-nonces.jsonl")
-            dec_dig = wa_mod.decisions_shown_digest(base_req.get("cards") or [], gesture.get("selections") or [])
+            dec_dig = wa_mod.decisions_shown_digest(base_req.get("cards") or [], gesture.get("selections") or [], config_item)
             exp_origin = str(passkey_cfg.get("origin") or "")
             if backend_kind == "web-deck" and not exp_origin:
                 chg_origin = str(pk_chg.get("origin") or "")
@@ -1929,9 +2088,15 @@ def main() -> int:
         if cur_state != "pending":
             fail(f"request {attempt_id} is '{cur_state}', refusing commit", 2)
         state_file.write_text("committing\n", encoding="utf-8")
+        if flow_ran:
+            flow_targets = contract_targets + [path for group in selected_group_objs for path in group["targets"]]
+            issues = flow_issues_for(area, preflight_report(drift_bin, area, flow_args, "issues"), flow_targets)
+            if issues:
+                state_file.write_text("rejected\n", encoding="utf-8")
+                return preflight_blocked(issues, flow_args)
 
         if use_v2 and selected_group_objs:
-            partial_targets: list[str] = []
+            partial_targets: list[str] = [CONFIG_TARGET] if config_item else []
             for gobj in selected_group_objs:
                 for tp in gobj.get("targets") or []:
                     if str(tp) not in partial_targets:
@@ -1953,12 +2118,14 @@ def main() -> int:
                 with os.fdopen(fd_g, "w", encoding="utf-8") as fh:
                     fh.write(g_rev.stdout)
                 g_appr_cmd = [drift_bin, "approve", "--reviewed", str(g_snap_file), "--expect-review", g_ref, "--by", effective_owner]
+                if idx == 0:
+                    g_appr_cmd.extend(config_args)
                 if ssh_sign_key:
                     g_appr_cmd.extend(["--ssh-sign", ssh_sign_key])
                 g_appr = subprocess.run(g_appr_cmd, cwd=str(area), capture_output=True, text=True)
                 if g_appr.returncode != 0:
                     commit_rc = g_appr.returncode
-                    commit_err = g_appr.stderr.strip() or g_appr.stdout.strip()
+                    commit_err = approval_diagnostics(g_appr)
                     break
             targets_state = inspect_target_states(drift_bin, area, partial_targets)
             all_confirmed_current = len(partial_targets) > 0 and all(targets_state.get(t) == "current" for t in partial_targets)
@@ -1993,7 +2160,7 @@ def main() -> int:
                         "request_id": attempt_id,
                         "review_ref": rev_ref,
                         "schema": "drift.ui-result/1",
-                        "status": "rejected",
+                        "status": "partial" if newly_approved else "rejected",
                         "targets_state": targets_state,
                     },
                     sort_keys=True,
@@ -2004,10 +2171,11 @@ def main() -> int:
         pre_states = inspect_target_states(drift_bin, area, targets)
 
         appr_cmd = [drift_bin, "approve", "--reviewed", str(snap_file), "--expect-review", rev_ref, "--by", effective_owner]
+        appr_cmd.extend(config_args)
         if ssh_sign_key:
             appr_cmd.extend(["--ssh-sign", ssh_sign_key])
         appr_proc = subprocess.run(appr_cmd, cwd=str(area), capture_output=True, text=True)
-        appr_err = appr_proc.stderr.strip() or appr_proc.stdout.strip()
+        appr_err = approval_diagnostics(appr_proc)
 
         targets_state = inspect_target_states(drift_bin, area, targets)
         all_current = len(targets) > 0 and all(targets_state.get(t) == "current" for t in targets)

@@ -8,6 +8,24 @@ import math
 import re
 from datetime import datetime
 
+COUNTERGREEN_V2_PROFILE = "countergreen.replay@2"
+COUNTERGREEN_V2_KEYS = (
+    "base replay_status semantic_status head_result base_relation positive_control completion_state"
+)
+COUNTERGREEN_REPLAY_STATUSES = (
+    "baseline_stable", "variant_survives", "candidate_passes", "candidate_assert_fails", "inconclusive",
+)
+COUNTERGREEN_SEMANTIC_STATUSES = (
+    "gap_witness", "defect_witness", "behavioral_divergence", "unresolved_policy",
+    "variant_already_caught", "candidate_non_discriminating", "invalid_oracle", "inconclusive",
+)
+COUNTERGREEN_HEAD_RESULTS = ("pass", "defect_observed", "inconclusive", "not_run")
+COUNTERGREEN_BASE_RELATIONS = (
+    "pass_on_base", "same_check_and_signature", "different_check_or_signature",
+    "inventory_diverged", "symbol_absent_on_base", "base_runtime_error", "not_run",
+)
+COUNTERGREEN_POSITIVE_CONTROLS = ("passed", "failed", "not_provided")
+COUNTERGREEN_COMPLETION_STATES = ("completed", "partial", "failed", "safely_aborted")
 EFFECT_PROFILE = "drift.effect@1"
 CONSERVATION_PROFILE = "drift.conservation@1"
 RECOVERY_PROFILE = "drift.recovery@1"
@@ -80,6 +98,31 @@ def _safe_int(val: object) -> int | None:
 def validate_extended_profile(receipt: dict) -> str:
     """Validate M7 extended profiles with exact 1:1 parity against evidence_v1_profiles_ext.v."""
     profile, result = receipt["profile"], receipt["result"]
+    if profile == COUNTERGREEN_V2_PROFILE:
+        execution = receipt["context"]["execution"]
+        if not (
+            _closed(result, COUNTERGREEN_V2_KEYS)
+            and _matches(GIT, result["base"])
+            and receipt["subject"]["snapshot"].startswith(result["base"].rsplit(":", 1)[0] + ":")
+            and receipt["subject"]["scope"]["quantifier"] in BOUNDED_QUANTIFIERS
+            and _matches(SHA, execution)
+            and [item["role"] for item in receipt["native"]] == ["witness"]
+            and all(item["media_type"] == "application/json" for item in receipt["native"])
+            and result["replay_status"] in COUNTERGREEN_REPLAY_STATUSES
+            and result["semantic_status"] in COUNTERGREEN_SEMANTIC_STATUSES
+            and result["head_result"] in COUNTERGREEN_HEAD_RESULTS
+            and result["base_relation"] in COUNTERGREEN_BASE_RELATIONS
+            and result["positive_control"] in COUNTERGREEN_POSITIVE_CONTROLS
+            and result["completion_state"] in COUNTERGREEN_COMPLETION_STATES
+        ):
+            return "schema_invalid"
+        if not (
+            result["completion_state"] == "completed"
+            and result["replay_status"] == "candidate_assert_fails"
+            and result["semantic_status"] in ("gap_witness", "defect_witness")
+        ):
+            return "non_positive_status"
+        return ""
     if profile == EFFECT_PROFILE:
         execution = receipt["context"]["execution"]
         epoch = _safe_int(result.get("epoch"))

@@ -1,0 +1,45 @@
+name: Open-Source Maintainer Enterprise Grant
+description: Request a complimentary DRIFT Enterprise license for a public OSI-licensed open-source repository.
+title: "[OSS Grant] <owner/repo>"
+labels: ["oss-grant"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Owners and maintainers of public open-source repositories distributed under an OSI-approved license may request a complimentary **DRIFT Enterprise** license under Part III, Section 2 of [`LICENSE-BINARY`](https://github.com/rad-ox/drift/blob/main/LICENSE-BINARY).
+        For commercial or pilot inquiries on private repositories, use the separate **DRIFT Pro / Enterprise Pilot & Commercial Inquiry** form instead.
+
+  - type: input
+    id: repo_url
+    attributes:
+      label: Public Repository URL
+      description: Full URL of the public open-source repository covered by the grant.
+      placeholder: "https://github.com/owner/repo"
+    validations:
+      required: true
+
+  - type: input
+    id: osi_license
+    attributes:
+      label: OSI-Approved License
+      description: SPDX identifier of the repository's open-source license (for example MIT, Apache-2.0, MPL-2.0, GPL-3.0-only).
+      placeholder: "Apache-2.0"
+    validations:
+      required: true
+
+  - type: input
+    id: maintainer_role
+    attributes:
+      label: Maintainer Role
+      description: Confirm your role on the repository (owner or active maintainer) and primary runtime/bridge used.
+      placeholder: "Maintainer — Python 3 / GitHub Actions"
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Intended DRIFT Enterprise Use
+      description: Briefly describe which Enterprise capabilities you plan to use (for example `drift mutants`, `drift gate --attest`, `drift sweep --flow`).
+    validations:
+      required: false

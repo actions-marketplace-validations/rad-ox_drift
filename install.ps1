@@ -618,6 +618,14 @@ try {
             Invoke-Step "copy $f to $Prefix" { Copy-Item -LiteralPath (Join @($here, $f)) -Destination (Join @($Prefix, $f)) -Force }
         }
     }
+    if (-not (Test-Path -LiteralPath $sumsFile)) {
+        foreach ($f in @('INSTALL.md', 'INSTALL.it.md')) {
+            $doc = Join @($here, 'docs', $f)
+            if (Test-Path -LiteralPath $doc -PathType Leaf) {
+                Invoke-Step "copy $f to $Prefix" { Copy-Item -LiteralPath $doc -Destination (Join @($Prefix, $f)) -Force }
+            }
+        }
+    }
     Remove-Safely (Join @($Prefix, 'example')) 'example'
     Invoke-Step "copy example to $Prefix" { Copy-Item -LiteralPath (Join @($here, 'example')) -Destination (Join @($Prefix, 'example')) -Recurse -Force }
     if (Test-Path -LiteralPath (Join @($here, 'bridges'))) {

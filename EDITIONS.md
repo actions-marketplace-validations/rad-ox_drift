@@ -12,7 +12,7 @@ Every edition is a **self-contained standalone package**: it ships the CLI, the 
 
 All editions include `drift` and `drift-review`. Pro and Enterprise add `drift-fleet` and `drift-recall`; `drift-pro` and `drift-enterprise` are explicit compatibility aliases, not separate workflows.
 
-The [guide](GUIDE.md) uses **contract/profile/config schema `0.3`**: code bindings live in `[bind]`, obligations in `[assurance]`, and owner approval has independent `dr2b:` / `dr2a:` seals (`keys.allow` / `keys.forbid`, `eq` + `tol`, and `peer.balance`). For the auto-generated CLI usage and flag syntax of every command, see **[docs/cli.md](docs/cli.md)**.
+The [guide](docs/GUIDE.md) uses **contract/profile/config schema `0.3`**: code bindings live in `[bind]`, obligations in `[assurance]`, and owner approval has independent `dr2b:` / `dr2a:` seals (`keys.allow` / `keys.forbid`, `eq` + `tol`, and `peer.balance`). For the auto-generated CLI usage and flag syntax of every command, see **[docs/cli.md](docs/cli.md)**.
 
 ---
 
@@ -24,7 +24,7 @@ The [guide](GUIDE.md) uses **contract/profile/config schema `0.3`**: code bindin
 | **DRIFT Pro** (`drift-pro`) | Fast-moving engineering teams and multi-agent workflows | • **Incremental Selection & Reuse**: Change-based test & budget selection (`select --plan`, `--cmd`), automatically populated local cache for area advisories and Git-blob source facts, and bounded proof/performance/security reuse (`gate --base`, `--security-lock`).<br>• **Graph, Waves & `@recall`**: Blast-radius (`impact`), wave DAG scheduling (`plan`, `--overlaps <compact\|pairs>`), `@recall` context capsules (`recall`), and 3-way semantic contract merge (`merge`).<br>• **Scaffolding & Baseline Review**: OpenAPI 3.2/AsyncAPI/WSDL/copybook/runtime-trace scaffolding (`new --openapi`, `--asyncapi`, `--wsdl`, `--copybook`, `--from-upstream`) and baseline delta, rename pairing & leading-indicator reviews (`review --base`, `review --measurements`). |
 | **DRIFT Enterprise** (`drift-enterprise`) | Regulated, mission-critical, and large-scale multi-service organizations *(plus public open-source maintainers via complimentary grant)* | • **Mutation Proofs**: Contract and seam mutation testing with configurable `[policy].priority_weights` (`mutants`, `proof = "killed"`).<br>• **Signed Attestations & CI Reports**: Cryptographic gate attestations with performance, security, regulated & OpenSSH signature bundles (`gate --attest`, `--ssh-sign`, `--trust-root`) plus JUnit XML CI reports (`gate --as junit`).<br>• **Fleet Audits & Analytics**: Fleet dataflow, `L0–L3` causal execution coupling, FSM/Saga, AsyncAPI epoch, budget & security boundary audits (`sweep --flow --simplify --promote`) and multi-version analytics (`stats --churn-list`). |
 
-> **DRIFT for Open Source (Complimentary Enterprise Grant):** Owners and maintainers of public OSI-licensed open-source repositories can request a free **DRIFT Enterprise** license for their open-source projects by emailing `rad-ox@users.noreply.github.com` with the repository URL (see Part III, Section 2 of [`LICENSE-BINARY`](LICENSE-BINARY)).
+> **DRIFT for Open Source (Complimentary Enterprise Grant):** Owners and maintainers of public OSI-licensed open-source repositories can request a free **DRIFT Enterprise** license for their open-source projects by opening a GitHub Issue on [`rad-ox/drift`](https://github.com/rad-ox/drift/issues/new?template=oss_grant.yml) titled `"[OSS Grant] <owner/repo>"` with the repository URL (see Part III, Section 2 of [`LICENSE-BINARY`](LICENSE-BINARY)). For commercial or team pilot inquiries, use the separate [Pilot & Commercial Inquiry form](https://github.com/rad-ox/drift/issues/new?template=commercial_pilot.yml).
 
 ---
 
@@ -68,6 +68,8 @@ The [guide](GUIDE.md) uses **contract/profile/config schema `0.3`**: code bindin
 | `drift merge` | — | ✅ | ✅ | Three-way structural and semantic TOML contract merge (`--out FILE\|-` previews or redirects the result) |
 | `drift mutants` | — | — | ✅ | Generate synthetic contract mutants (`--out`, `--when`, `--pairs`, `--budget` with `[policy].priority_weights`, `--detail summary`) |
 | `drift stats` | — | — | ✅ | Area footprint, risk radar, `--density` per-resource cost-per-verified-obligation (`C/U`) telemetry, `--calibrate` (`--as-of`) empirical wave lead-time & rework calibration, `--marginal-value <file>` advisory marginal-value report from deduplicated external ablation runs (`auto_retire_permitted = false`), `--churn-list` and `--since` carve-out hotspots & `churn.coupled_contracts` co-change pairs, `--detail summary`, and multi-version benchmark comparison |
+
+`drift mutants` performs **contract/oracle clause mutation**, not application source-code mutation. Its campaign checks whether bound tests reject altered or weakened `then` clauses (and `when` clauses with `--when`). Even a 100% kill rate only covers the contract mutants tested; it does not rule out unasserted implementation bugs or shortcuts. Counterfactual source and suite adequacy reviews, such as Countergreen, complement DRIFT by asking which incorrect implementations could still pass.
 
 ### Hybrid Commands (Tiered by Subcommand or Option)
 

@@ -28,7 +28,7 @@ dependencies = []
 [project.urls]
 Homepage = "https://github.com/rad-ox/drift"
 Repository = "https://github.com/rad-ox/drift"
-Documentation = "https://github.com/rad-ox/drift/blob/main/GUIDE.md"
+Documentation = "https://github.com/rad-ox/drift/blob/main/docs/GUIDE.md"
 Issues = "https://github.com/rad-ox/drift/issues"
 
 [project.scripts]

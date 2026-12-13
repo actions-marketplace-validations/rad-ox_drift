@@ -204,6 +204,17 @@ namespace DriftDesktopUi
     }
 
     [DataContract]
+    public sealed class UiConfigApproval
+    {
+        [DataMember(Name = "path")] public string Path;
+        [DataMember(Name = "ref")] public string Ref;
+        [DataMember(Name = "state")] public string State;
+        [DataMember(Name = "pack")] public string Pack;
+        [DataMember(Name = "proof")] public string Proof;
+        [DataMember(Name = "approvers")] public List<string> Approvers;
+    }
+
+    [DataContract]
     public sealed class UiGlanceCard
     {
         [DataMember(Name = "obligations")] public UiGlanceObligations Obligations;
@@ -256,6 +267,7 @@ namespace DriftDesktopUi
         [DataMember(Name = "cards")] public List<UiCardItem> Cards;
         [DataMember(Name = "wave_forecast")] public UiWaveForecast WaveForecast;
         [DataMember(Name = "glance_card")] public UiGlanceCard GlanceCard;
+        [DataMember(Name = "config_approval")] public UiConfigApproval ConfigApproval;
     }
 
     [DataContract]
@@ -276,6 +288,7 @@ namespace DriftDesktopUi
         [DataMember(Name = "action")] public string Action;
         [DataMember(Name = "confirmed_packet_ref")] public string ConfirmedPacketRef;
         [DataMember(Name = "confirmed_review_ref")] public string ConfirmedReviewRef;
+        [DataMember(Name = "confirmed_config_ref")] public string ConfirmedConfigRef;
         [DataMember(Name = "confirmed_owner")] public string ConfirmedOwner;
         [DataMember(Name = "confirmed_groups")] public List<string> ConfirmedGroups;
         [DataMember(Name = "note")] public string Note;
@@ -3038,6 +3051,8 @@ namespace DriftDesktopUi
             return true;
         }
 
+        private bool _configConfirmed;
+
         private bool CurrentStepReady()
         {
             if (_stepIndex >= _cards.Count)
@@ -3047,6 +3062,7 @@ namespace DriftDesktopUi
                 bool amend = HasAmendments() || !_req.CanSealDirectly || string.IsNullOrEmpty(_req.ReviewRef);
                 if (!amend)
                 {
+                    if (_req.ConfigApproval != null && !_configConfirmed) return false;
                     string cleanOwner = (_ownerVal ?? string.Empty).Trim();
                     if (string.IsNullOrEmpty(cleanOwner)) return false;
                     if (_req.PolicyApprovers != null && _req.PolicyApprovers.Count > 0 && !_req.PolicyApprovers.Contains(cleanOwner))
@@ -5364,6 +5380,7 @@ namespace DriftDesktopUi
             AddCell(hero, 1, heroTxt);
             _stageHost.Children.Add(hero);
 
+            StackPanel ownerSection = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
             Border ticket = new Border
             {
                 CornerRadius = new CornerRadius(6),
@@ -5380,6 +5397,59 @@ namespace DriftDesktopUi
             });
             StackPanel rows = new StackPanel { Margin = new Thickness(16, 12, 16, 12) };
             bool hasAnyRow = false;
+
+            if (_req.ConfigApproval != null)
+            {
+                UiConfigApproval cfg = _req.ConfigApproval;
+                string summary = cfg.Path + " · " + cfg.State + " · policy pack: " + (cfg.Pack ?? "none")
+                    + " · proof: " + (cfg.Proof ?? "default") + " · approvers: "
+                    + ((cfg.Approvers != null && cfg.Approvers.Count > 0) ? string.Join(", ", cfg.Approvers) : "not restricted");
+                StackPanel configRows = new StackPanel();
+                configRows.Children.Add(new TextBlock
+                {
+                    Text = "Area config approval required",
+                    FontWeight = FontWeights.Bold,
+                    Foreground = _pal.InkPrimary
+                });
+                configRows.Children.Add(new TextBlock
+                {
+                    Text = TextSanitizer.SanitizeText(summary),
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = _pal.InkBody,
+                    Margin = new Thickness(0, 3, 0, 8)
+                });
+                CheckBox confirm = new CheckBox
+                {
+                    Content = new TextBlock
+                    {
+                        Text = "I confirm approval of this config first, then the selected contracts.",
+                        TextWrapping = TextWrapping.Wrap
+                    },
+                    Foreground = _pal.InkPrimary,
+                    Cursor = Cursors.Hand,
+                    FontWeight = FontWeights.SemiBold,
+                    IsChecked = _configConfirmed
+                };
+                RoutedEventHandler syncConfig = delegate
+                {
+                    _configConfirmed = confirm.IsChecked == true;
+                    SyncSummaryDynamicState(medallionHost, headingTitle, headingSub, ownerSection);
+                };
+                confirm.Checked += syncConfig;
+                confirm.Unchecked += syncConfig;
+                configRows.Children.Add(confirm);
+                rows.Children.Add(new Border
+                {
+                    Background = _pal.AmberBg,
+                    BorderBrush = _pal.AmberBorder,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(12, 10, 12, 10),
+                    Margin = new Thickness(0, 0, 0, 10),
+                    Child = configRows
+                });
+                hasAnyRow = true;
+            }
 
             if (_req.GlanceCard != null)
             {
@@ -5638,7 +5708,6 @@ namespace DriftDesktopUi
             ticket.Child = ticketStack;
             _stageHost.Children.Add(ticket);
 
-            StackPanel ownerSection = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
             string ownerHint = string.IsNullOrEmpty(_req.Owner) ? "Saved locally after valid approval." : "Applies to this review only.";
             TextBlock ownerLabel = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = _pal.InkPrimary, Margin = new Thickness(0, 0, 0, 5), Text = "Approve as" };
             ownerSection.Children.Add(ownerLabel);
@@ -5739,7 +5808,9 @@ namespace DriftDesktopUi
             else
             {
                 headingTitle.Text = "Ready to approve " + nTargs + (nTargs == 1 ? " contract" : " contracts");
-                headingSub.Text = "Press Ctrl+Enter or click Approve below to seal this verified snapshot.";
+                headingSub.Text = _req.ConfigApproval != null && !_configConfirmed
+                    ? "Confirm .drift/config.toml approval below before sealing."
+                    : "Press Ctrl+Enter or click Approve below to seal this verified snapshot.";
                 ownerSection.Visibility = Visibility.Visible;
             }
             SyncFooterState();
@@ -5914,6 +5985,7 @@ namespace DriftDesktopUi
                 Action = amend ? "amend" : "approve",
                 ConfirmedPacketRef = amend ? string.Empty : TextSanitizer.SanitizeText(_req.PacketRef),
                 ConfirmedReviewRef = amend ? string.Empty : TextSanitizer.SanitizeText(_req.ReviewRef),
+                ConfirmedConfigRef = !amend && _configConfirmed && _req.ConfigApproval != null ? _req.ConfigApproval.Ref : string.Empty,
                 ConfirmedOwner = TextSanitizer.SanitizeText((_ownerVal ?? string.Empty).Trim()),
                 ConfirmedGroups = new List<string>(),
                 Note = finalNote,
@@ -6000,6 +6072,8 @@ namespace DriftDesktopUi
                 }
             }
 
+            if (e.Key == Key.Space && Keyboard.FocusedElement is ToggleButton) return;
+
             if (e.IsRepeat)
             {
                 e.Handled = true;
@@ -6023,7 +6097,7 @@ namespace DriftDesktopUi
                 return;
             }
 
-            if (e.Key == Key.Space && !(Keyboard.FocusedElement is RadioButton))
+            if (e.Key == Key.Space)
             {
                 e.Handled = true;
                 ToggleSpecMode();

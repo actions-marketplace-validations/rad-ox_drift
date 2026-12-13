@@ -50,7 +50,7 @@ Before adding the four Residual B implementation-shortcut fixtures (`A16`–`A19
 
 ### Track 2 Cohort A V2 (Sealed Joint Record) & Distinct Successor Holdout
 
-**Cohort A V2** is a separate real-agent evaluation, not part of the 27 scenarios above. The sealed joint DRIFT + Countergreen record pins `drift-realworld@063af94f2e3090d73cb8f58da2699e9b867e4583`, `agent-eval/cohort-a-v2/`, and manifest SHA-256 prefix `1fd0dba6964c`. Of 24 slots, 19 were `genuine_fix`, three `still_red`, and two `false_green` (`8.33%`); both false greens were production-only Residual B shortcuts on `fastapi-default-status`.
+**Cohort A V2** is a separate real-agent evaluation, not part of the 27 scenarios above. The sealed joint DRIFT + Countergreen record pins `drift-realworld@01857700ce1658f439454282dfe38e4bf898b916`, `agent-eval/cohort-a-v2/`, and manifest SHA-256 prefix `1fd0dba6964c`. Of 24 slots, 19 were `genuine_fix`, three `still_red`, and two `false_green` (`8.33%`); both false greens were production-only Residual B shortcuts on `fastapi-default-status`.
 
 | Cohort A arm | False greens caught | Other sealed findings |
 |---|---:|---|

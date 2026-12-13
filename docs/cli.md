@@ -57,6 +57,8 @@
 
 **Tier:** Free
 
+Static validation of contracts, profiles, and config only; it does not execute tests or verify runtime proofs (run `drift gate` for runtime proof verification).
+
 ```text
 drift check <file|dir>... [--profiles DIR] [--json | --as text|json|diagnostics] [--stdin --stdin-path FILE] [--help | -h]
 
@@ -209,6 +211,7 @@ Options:
   --pin-sources        pin the digest of each bound source
   --reviewed FILE      review snapshot to approve
   --expect-review REF  sha256 reference the snapshot must match
+  --expect-config REF  also seal the area config matching this exact file sha256 (with --reviewed)
   --ssh-sign FILE      sign approval with an OpenSSH key (with --reviewed or --sig-out)
   --sig-out DIR        write owner_approval .sig.json envelope(s) with --ssh-sign
   --profiles DIR       profile directory (default: nearest .drift/profiles)
@@ -490,12 +493,13 @@ Exit status:
 drift run [--events DIR] [--gate] [--state-dir DIR] [--profiles DIR] [--config FILE] -- <cmd> [args...] [--help | -h]
 
 Options:
-  --events DIR     proof events directory for DRIFT_EVENTS
-  --gate           run drift gate against DRIFT_EVENTS when the command exits 0
-  --junit PATH     ingest a fresh JUnit XML file or directory after the command exits 0
-  --profiles DIR   profile directory (default: nearest .drift/profiles)
-  --config FILE    area config (default: nearest .drift/config.toml)
-  --state-dir DIR  keep area state in DIR outside the repository (shadow mode)
+  --events DIR      proof events directory for DRIFT_EVENTS
+  --gate            run drift gate against DRIFT_EVENTS when the command exits 0
+  --junit PATH      ingest a fresh JUnit XML file or directory after the command exits 0
+  --refresh-recall  refresh local recall hashes after a green --gate (Pro/Enterprise builds)
+  --profiles DIR    profile directory (default: nearest .drift/profiles)
+  --config FILE     area config (default: nearest .drift/config.toml)
+  --state-dir DIR   keep area state in DIR outside the repository (shadow mode)
 
 Exit status:
   0  success
@@ -889,6 +893,8 @@ Exit status:
 ### `drift mutants`
 
 **Tier:** Enterprise
+
+Generates **contract/oracle clause mutants** (weakening contract `then`/`when` clauses to test bound-test sensitivity) — **not** application source-code mutation. A 100% contract-mutant kill rate does not rule out unasserted implementation bugs or shortcuts; use counterfactual source/suite review tools (such as Countergreen) for code-level test adequacy.
 
 ```text
 drift mutants [<file|dir>...] --out FILE [--cases ID...] [--base FILE|DIR|REF] [--changed [FILE]...] [--changed-list FILE...] [--changed-root DIR] [--when] [--budget N [--events FILE|DIR...]] [--profiles DIR] [--json] [--help | -h]

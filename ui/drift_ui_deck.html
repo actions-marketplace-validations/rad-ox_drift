@@ -1561,6 +1561,8 @@
   .glance-det ul { margin: 5px 0 0 16px; padding: 0; font-size: 11.5px; color: var(--ink-body); }
   .group-seal-box { border: 1px solid var(--border-subtle); border-radius: 8px; padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; }
   .group-seal-box legend { font-size: 11.5px; font-weight: 700; color: var(--ink-muted); padding: 0 5px; }
+  .config-seal-box { background: var(--amber-soft); border-color: var(--amber-border); margin: 0 0 10px; }
+  .config-seal-box legend, .config-seal-box .group-seal-row { color: var(--ink-primary); font-weight: 650; }
   .group-seal-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-body); cursor: pointer; }
   .passkey-banner { border: 1px solid var(--mint-border); background: var(--mint-soft); border-radius: 8px; padding: 8px 12px; font-size: 12px; color: var(--ink-primary); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .passkey-banner.blocked { border-color: var(--amber-border); background: var(--amber-soft); color: var(--amber); }
@@ -3409,13 +3411,14 @@
     const hText = el("div", "");
     hText.appendChild(el("h1", "ask-heading", amend ? "Changes requested" : ("Ready to approve " + tCount + (tCount === 1 ? " contract" : " contracts"))));
     hText.lastChild.style.marginBottom = "4px";
-    hText.appendChild(el("div", "", amend
-      ? "DRIFT will return your updated choices or instructions for delta recomputation. Zero contracts will be approved."
-      : "Press Ctrl+Enter (Cmd+Enter) or click Approve below to seal this verified snapshot."));
+    hText.appendChild(el("div", ""));
+    hText.lastChild.id = "sealSummaryHint";
     hText.lastChild.style.color = "var(--ink-body)";
     hText.lastChild.style.fontSize = "13.5px";
     hero.appendChild(hText);
     addCascaded(hero);
+
+    if (REQ.config_approval) addCascaded(buildConfigApprovalBox());
 
     const gCard = buildGlanceDeltaCard();
     if (gCard) addCascaded(gCard);
@@ -3984,6 +3987,14 @@
       priBtn.disabled = !ready || submitting;
     } else {
       const amend = hasAmendments() || !REQ.can_seal_directly || !REQ.review_ref;
+      const hint = document.getElementById("sealSummaryHint");
+      if (hint) {
+        hint.textContent = amend
+          ? "DRIFT will return your updated choices or instructions for delta recomputation. Zero contracts will be approved."
+          : REQ.config_approval && !configConfirmed
+            ? "Confirm .drift/config.toml approval below before sealing."
+            : "Press Ctrl+Enter (Cmd+Enter) or click Approve below to seal this verified snapshot.";
+      }
       const tCount = REQ.targets_count || 1;
       priBtn.className = "btn " + (amend ? "cta-copper" : "cta-mint") + " has-lead" + (armed ? "" : " unarmed");
       if (amend) {
@@ -3993,11 +4004,12 @@
         setCtaGateContent(priBtn, "lead", "approve", "Approve " + tCount + (tCount === 1 ? " contract" : " contracts") + pkLabel, "Ctrl+Enter");
       }
       const noGroupsSelected = pktGroups.length > 1 && selectedGroupRefs.size === 0;
-      priBtn.disabled = !ready || submitting || (!amend && (passkeyUnavailableBlocked() || noGroupsSelected));
+      priBtn.disabled = !ready || submitting || (!amend && (passkeyUnavailableBlocked() || noGroupsSelected || (REQ.config_approval && !configConfirmed)));
     }
   }
 
   const selectedGroupRefs = new Set();
+  let configConfirmed = false;
   const pktGroups = (REQ.packet && Array.isArray(REQ.packet.groups)) ? REQ.packet.groups : [];
   if (pktGroups.length > 1) {
     pktGroups.forEach(g => { if (g && g.review_ref) selectedGroupRefs.add(String(g.review_ref)); });
@@ -4022,6 +4034,23 @@
     let bin = "";
     for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
     return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  }
+
+  function buildConfigApprovalBox() {
+    const cfg = REQ.config_approval;
+    const box = el("fieldset", "group-seal-box config-seal-box");
+    box.appendChild(el("legend", "mono", "Area config approval required"));
+    box.appendChild(el("p", "", cfg.path + " · " + cfg.state + " · policy pack: " + (cfg.pack || "none") +
+      " · proof: " + (cfg.proof || "default") + " · approvers: " + ((cfg.approvers || []).join(", ") || "not restricted")));
+    const label = el("label", "group-seal-row");
+    const cb = el("input", "");
+    cb.type = "checkbox";
+    cb.checked = configConfirmed;
+    cb.addEventListener("change", () => { configConfirmed = cb.checked; syncFooter(); });
+    label.appendChild(cb);
+    label.appendChild(el("span", "", "I confirm approval of this config first, then the selected contracts."));
+    box.appendChild(label);
+    return box;
   }
 
   function buildGlanceDeltaCard() {
@@ -4243,6 +4272,8 @@
 
   async function submitGesture(action) {
     if (submitting) return;
+    if (action === "approve" && ((REQ.config_approval && !configConfirmed) ||
+        (pktGroups.length > 1 && selectedGroupRefs.size === 0))) return;
     submitting = true;
     syncFooter();
     if (action === "approve") {
@@ -4267,6 +4298,9 @@
       note: (changeOpen && noteVal.trim()) ? noteVal.trim() : "",
       selections: sels
     };
+    if (action === "approve" && REQ.config_approval) {
+      payload.confirmed_config_ref = REQ.config_approval.ref;
+    }
     if (isV2) {
       payload.confirmed_packet_ref = action === "approve" ? (REQ.packet_ref || "") : "";
       payload.confirmed_groups = (action === "approve" && pktGroups.length > 1 && selectedGroupRefs.size < pktGroups.length)

@@ -245,7 +245,7 @@ def canonical_targets(targets: list[dict]) -> list[dict]:
     return out
 
 
-def decisions_shown_digest(cards: list[dict], selections: list[dict] | None = None) -> str:
+def decisions_shown_digest(cards: list[dict], selections: list[dict] | None = None, config_approval: dict | None = None) -> str:
     body = {
         "cards": sorted(
             [
@@ -274,6 +274,8 @@ def decisions_shown_digest(cards: list[dict], selections: list[dict] | None = No
             key=lambda x: (x["contract_id"], x["card_id"]),
         ),
     }
+    if config_approval:
+        body["config_approval"] = config_approval
     return _sha256_prefixed(canonical_json(body).encode("utf-8"))
 
 
@@ -543,7 +545,7 @@ def issue_deck_passkey_challenge(req_doc: dict, req_body: dict, port: int) -> tu
         raise ValueError("passkey step-up disabled")
     owner_s = str(req_body.get("owner") or req_doc.get("owner") or "").strip()
     groups = [str(g) for g in (req_body.get("confirmed_groups") or []) if str(g)]
-    dec_dig = decisions_shown_digest(req_doc.get("cards") or [], req_body.get("selections") or [])
+    dec_dig = decisions_shown_digest(req_doc.get("cards") or [], req_body.get("selections") or [], req_doc.get("config_approval"))
     chg = make_challenge_payload(
         rp_id=str(pk.get("rp_id") or "127.0.0.1"),
         origin=f"http://127.0.0.1:{port}",

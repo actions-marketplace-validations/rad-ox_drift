@@ -10,6 +10,55 @@ Always pin the Action in your workflows to a full 40-character release commit SH
 uses: rad-ox/drift@<40-char-release-commit-sha>
 ```
 
+## Quickstart: Choose Your CI Mode (1-Page Copy-Paste)
+
+Save this as `.github/workflows/drift-gate.yml`. Replace the release SHA placeholder with the full commit SHA from [GitHub Releases](https://github.com/rad-ox/drift/releases). This example runs on trusted pushes to `main` and assumes an npm project whose tests already bind to contracts. Replace the install/test commands with your project's equivalents, including any bridge setup needed to emit proof events into `DRIFT_EVENTS`.
+
+**Mode 1 — Free MIT Verifier.** Use this default on `ubuntu-latest` to verify contracts and proofs with the MIT Python verifier, without downloading or running a closed binary.
+
+```yaml
+name: DRIFT proof gate
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  drift-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Run bound tests
+        env:
+          DRIFT_EVENTS: .drift-work/events
+        run: |
+          npm ci
+          npm test
+      - name: Verify runtime proofs
+        uses: rad-ox/drift@<40-char-release-commit-sha>
+        with:
+          contracts: .drift/contracts
+          events: .drift-work/events
+          mode: verifier
+```
+
+**Mode 2 — Free Native CLI.** Keep `runs-on: ubuntu-latest` and replace `mode: verifier` with these inputs. The Action installs the verified native binary into an isolated runner-temp prefix, not onto the checkout's `PATH`. Omit `cross-verify` if you don't need an independent MIT verdict comparison.
+
+```yaml
+          mode: cli
+          cross-verify: 'true'
+```
+
+**Mode 3 — Pro / Enterprise BYO CLI.** Change `runs-on` to your private runner's labels (for example `[self-hosted, linux, drift-private]`). Preinstall the licensed CLI at an absolute, runner-owned path and set `DRIFT_BYO_CLI_SHA256` as a GitHub Actions variable to its matching 64-hex SHA-256. Replace `mode: verifier` with:
+
+```yaml
+          mode: cli
+          byo-cli-path: /opt/drift/bin/drift-enterprise
+          byo-cli-sha256: ${{ vars.DRIFT_BYO_CLI_SHA256 }}
+```
+
+`drift check` validates contract syntax and consistency statically. CI must also run the `drift gate` proof check: set the Action's `events` input to the path written by the tests. The Action runs the MIT equivalent of `drift gate` in verifier mode and `drift gate` itself in CLI mode. Before enabling PRs, see the [fork-safe workflow](#option-b-public-repositories-accepting-fork-prs-pull_request--workflow_run); do not run untrusted PR code on the private BYO runner.
+
 ---
 
 ## 1. Free Modes (`contents: read` Only)
@@ -73,8 +122,11 @@ All Action inputs fail closed with exit code **`2`** on invalid values rather th
 | `byo-cli-sha256` | `''` | Exact 64-char hex SHA-256; mandatory when `byo-cli-path` is set, forbidden otherwise |
 | `sarif-file` | `''` | Optional SARIF 2.1.0 output path |
 | `junit-base` / `junit-head` | `''` | Optional Zero-TOML JUnit XML test-erosion ratchet inputs |
+| `junit-waivers` | `''` | Optional external waiver policy JSON path for JUnit Ratchet (requires `junit-base` and `junit-head`) |
 | `test` | `''` | Test command (for example `pytest`); a non-empty value enables Zero-TOML Base-Tests Replay |
 | `require-baseline` | `false` | With replay enabled, `true` exits `1` on any `uncomparable` result |
+| `max-files-per-runner` | `''` | Optional positive integer cap on base test files replayed per runner (requires `test`) |
+| `max-targets` | `''` | Optional positive integer cap on total base test targets replayed (requires `test`) |
 
 ---
 
@@ -306,6 +358,6 @@ Security and licensing controls enforced automatically:
 
 - [DRIFT Editions & Tiering (`EDITIONS.md`)](../../EDITIONS.md)
 - [Dual-Surface Binary License (`LICENSE-BINARY`)](../../LICENSE-BINARY)
-- [Security Policy (`SECURITY.md`)](../../SECURITY.md)
+- [Security Policy (`SECURITY.md`)](../../.github/SECURITY.md)
 - [Diagnostic Error Catalog (`docs/errors.md`)](../errors.md)
 - [CLI Reference (`docs/cli.md`)](../cli.md)

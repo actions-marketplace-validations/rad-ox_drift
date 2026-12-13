@@ -182,7 +182,7 @@ Run `drift explain <CODE>` (for example `drift explain DR-E601`) in your termina
 - **Symbolic Name:** `TEXT_TOO_LONG`
 - **Quality / Lifecycle Stage:** `Q0`
 - **Cause:** intent or concept means is more than one sentence, ask is longer than 120 characters or does is longer than 100.
-- **Remediation:** Shorten the text; behaviour belongs in cases, details in the source.
+- **Remediation:** Label `options.<x>.does` (<=100 code points); use why or unsigned note.
 
 ## DR-E401
 

@@ -1,8 +1,14 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Open-Source Maintainer Enterprise Grant
+    url: https://github.com/rad-ox/drift/issues/new?template=oss_grant.yml&title=%5BOSS+Grant%5D+%3Cowner%2Frepo%3E
+    about: Request a complimentary DRIFT Enterprise license for a public OSI-licensed repository using title "[OSS Grant] <owner/repo>".
+  - name: DRIFT Pro / Enterprise Pilot & Commercial Inquiries
+    url: https://github.com/rad-ox/drift/issues/new?template=commercial_pilot.yml
+    about: Request a guided team pilot, evaluation agreement, or DRIFT Pro / Enterprise commercial license (separate from OSS grants).
   - name: Private Security Vulnerability Report
     url: https://github.com/rad-ox/drift/security/advisories/new
-    about: Do not report security vulnerabilities in public issues. Submit a private advisory per SECURITY.md.
+    about: Do not report security vulnerabilities in public issues. Submit a private advisory per .github/SECURITY.md.
   - name: Documentation & Support Guide
-    url: https://github.com/rad-ox/drift/blob/main/SUPPORT.md
-    about: Consult GUIDE.md, INSTALL.md, GUARANTEES.md, and built-in drift explain diagnostics before opening an issue.
+    url: https://github.com/rad-ox/drift/blob/main/.github/SUPPORT.md
+    about: Consult docs/GUIDE.md, docs/INSTALL.md, GUARANTEES.md, and built-in drift explain diagnostics before opening an issue.

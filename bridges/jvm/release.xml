@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- The MIT-licensed JVM artifacts published to Maven Central, in one deployment: see PUBLISHING.md.
+<!-- The MIT-licensed JVM artifacts published to Maven Central, in one deployment.
      The reactor itself is not published, and drift-cli is intentionally excluded. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"

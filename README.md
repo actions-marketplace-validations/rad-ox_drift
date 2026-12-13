@@ -91,8 +91,10 @@ then.name = "lamp"
 ```
 
 ```bash
-# Install verified CLI, bridges & agent skills
+# Install verified CLI, bridges & agent skills (all-in-one)
 ./install.sh
+# Or install pure Agent Skills via skills.sh (then run ./install.sh or sh install-cli.sh for the binary)
+npx skills add rad-ox/drift
 drift fmt .drift/contracts/item-get.toml      # 1. Canonical layout
 drift check .drift                            # 2. Static validation
 drift approve .drift/contracts/item-get.toml  # 3. Human owner seal
@@ -115,7 +117,7 @@ drift record --runs 3 -- pytest tests/test_items.py
 Defaults to **`mode: verifier`** (MIT Python stdlib, no closed binary) and writes the receipt to `$GITHUB_STEP_SUMMARY` ([one-page CI quickstart](docs/workflows/github-actions.md#quickstart-choose-your-ci-mode-1-page-copy-paste)). Latest SHA: [GitHub Releases](https://github.com/rad-ox/drift/releases).
 
 ```yaml
-- uses: rad-ox/drift@2d527eae15e500cf60a4269af2bfd74d0adc1a34
+- uses: rad-ox/drift@827c059bbb9b05c187272f62af65d3959c609296 # v0.15.0
   with:
     contracts: .drift/contracts
     events: .drift-work/events
@@ -143,7 +145,7 @@ Protect `.drift/**` with `CODEOWNERS` and required external review ([CI governan
 
 ## Trust &amp; Independent Verifier
 
-- **Open MIT Verifier + Native V CLI:** Static `drift` binary (`0` runtime deps, CLI release `0.15.0`, **376 self-hosted contracts**) paired with MIT Python stdlib [`verifier/drift_verify.py`](verifier/drift_verify.py) (`uvx --from git+https://github.com/rad-ox/drift@2d527eae15e500cf60a4269af2bfd74d0adc1a34 drift-verify`), which recomputes `dr2b:`/`dr2a:`/`dr1:` digests offline without running `drift`.
+- **Open MIT Verifier + Native V CLI:** Static `drift` binary (`0` runtime deps, CLI release `0.15.0`, **376 self-hosted contracts**) paired with MIT Python stdlib [`verifier/drift_verify.py`](verifier/drift_verify.py) (`uvx --from git+https://github.com/rad-ox/drift@827c059bbb9b05c187272f62af65d3959c609296 drift-verify` — `v0.15.0`), which recomputes `dr2b:`/`dr2a:`/`dr1:` digests offline without running `drift`.
 - **Portable receipts:** Supports repeatable `--evidence-in FILE` / `--evidence-out FILE` across `evidence/1` profiles ([schemas](schemas/evidence/1/), `python3 verifier/drift_evidence.py --json FILE`).
 
 ## Evidence & Limits
@@ -162,10 +164,10 @@ Protect `.drift/**` with `CODEOWNERS` and required external review ([CI governan
 <summary>Formal Proofs, Release Signing, Guides, Editions &amp; Licensing</summary>
 
 - **Supply Chain &amp; Proofs:** Differential fuzzers (`verifier/verdict_diff_fuzz.py`), Lean 4 + SMT-LIB2 oracles, signed archives (`SHA256SUMS`, OpenSSH `RELEASE_SIGNERS`, **SLSA v1.0**, **Sigstore Cosign**, **TUF**).
-- **Guides:** **[GUIDE.md](GUIDE.md)** · **[INSTALL.md](INSTALL.md)** · **[CLI Reference](docs/cli.md)** · **[Wire 0.3](docs/wire-protocol-0.3.md)** · **[Editors &amp; LSP](docs/editors.md)** · **[AI Agents &amp; UI](docs/adopt/ai-agents.md)** · **[Error Catalog](docs/errors.md)** · **[Waves](docs/workflows/incremental-and-waves.md)** *(IT: [Guida](GUIDE.it.md) · [Installa](INSTALL.it.md))*
+- **Guides:** **[GUIDE.md](docs/GUIDE.md)** · **[INSTALL.md](docs/INSTALL.md)** · **[CLI Reference](docs/cli.md)** · **[Wire 0.3](docs/wire-protocol-0.3.md)** · **[Editors &amp; LSP](docs/editors.md)** · **[AI Agents &amp; UI](docs/adopt/ai-agents.md)** · **[Error Catalog](docs/errors.md)** · **[Waves](docs/workflows/incremental-and-waves.md)** *(IT: [Guida](docs/GUIDE.it.md) · [Installa](docs/INSTALL.it.md))*
 - **Workflows:** **[Formal](docs/workflows/formal-and-regulated.md)** · **[Legacy Cutover](docs/workflows/legacy-cutover.md)** · **[Real-Time](docs/workflows/realtime-and-simulation.md)** · **[UI Sequences](docs/workflows/ui-sequences.md)** · **[Multi-Repo](docs/workflows/multi-repo-governance.md)**
 - **Editions ([EDITIONS.md](EDITIONS.md)):** **Free** (core lifecycle, Shadow Mode, `drift lsp`, `drift-ask-ui`, all 12 bridges, MIT verifier) · **Pro** (`select`, `impact`, `recall`, `plan`, `merge`, `pact`, OpenAPI/AsyncAPI) · **Enterprise** (`mutants`, `sweep --flow`, `gate --attest`, `stats`; *free grant for public OSS*).
-- **Dual-Surface License ([LICENSE](LICENSE) · [LICENSE-BINARY](LICENSE-BINARY)):** Open surface (`bridges/`, `verifier/`, `schemas/`, `conformance/`, `profiles/`, `hooks/`, `ui/`, `map-ui/`, `release/`, `skill/drift/`, `skill/drift-review/`, `skills/drift/`, `skills/drift-review/`, `example/`, `benchmarks/`, `.devcontainer/`, `assets/`, `templates/`, `action.yml`, `action/`, `pyproject.toml`, `drift-demo`, installers, docs) is **MIT**; CLI binaries follow [`LICENSE-BINARY`](LICENSE-BINARY). **[SECURITY](SECURITY.md)** · **[CONTRIBUTING](CONTRIBUTING.md)** · **[SUPPORT](SUPPORT.md)** · **[CHANGELOG](CHANGELOG.md)**
+- **Dual-Surface License ([LICENSE](LICENSE) · [LICENSE-BINARY](LICENSE-BINARY)):** Open surface (`bridges/`, `verifier/`, `schemas/`, `conformance/`, `profiles/`, `hooks/`, `ui/`, `map-ui/`, `release/`, `skill/drift/`, `skill/drift-review/`, `skills/drift/`, `skills/drift-review/`, `example/`, `benchmarks/`, `.devcontainer/`, `assets/`, `templates/`, `action.yml`, `action/`, `pyproject.toml`, `drift-demo`, installers, docs) is **MIT**; CLI binaries follow [`LICENSE-BINARY`](LICENSE-BINARY). **[SECURITY](.github/SECURITY.md)** · **[CONTRIBUTING](.github/CONTRIBUTING.md)** · **[SUPPORT](.github/SUPPORT.md)** · **[CHANGELOG](CHANGELOG.md)**
 </details>
 
 ---

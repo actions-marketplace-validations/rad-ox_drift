@@ -62,7 +62,7 @@ if (-not $Force) {
 
 $ver = if ($env:DRIFT_VERSION) { $env:DRIFT_VERSION.Trim() } else { '' }
 if (-not $ver) {
-    foreach ($rel in @('..\..\..\VERSION', '..\..\VERSION')) {
+    foreach ($rel in @('VERSION', '..\..\..\VERSION', '..\..\VERSION')) {
         $cand = [IO.Path]::Combine($PSScriptRoot, $rel)
         if (Test-Path -LiteralPath $cand -PathType Leaf) {
             $ver = (Get-Content -LiteralPath $cand -TotalCount 1).Trim()
@@ -89,8 +89,13 @@ $pkgVersion = [IO.Path]::Combine($distRoot, 'VERSION')
 $pkgPolicy = [IO.Path]::Combine($distRoot, 'release', 'release-policy.json')
 $twoUpVmod = [IO.Path]::Combine($PSScriptRoot, '..', '..', 'v.mod')
 $twoUpMain = [IO.Path]::Combine($PSScriptRoot, '..', '..', 'cmd', 'drift', 'main.v')
+$rootVersion = [IO.Path]::Combine($PSScriptRoot, 'VERSION')
+$rootPolicy = [IO.Path]::Combine($PSScriptRoot, 'release', 'release-policy.json')
+$rootSigners = [IO.Path]::Combine($PSScriptRoot, 'release', 'RELEASE_SIGNERS')
 if (Test-Path -LiteralPath $localSigners -PathType Leaf) {
     $signersFile = $localSigners
+} elseif ((Test-Path -LiteralPath $rootVersion -PathType Leaf) -and (Test-Path -LiteralPath $rootSigners -PathType Leaf) -and (Test-Path -LiteralPath $rootPolicy -PathType Leaf) -and (Select-String -LiteralPath $rootPolicy -Pattern '"repository"\s*:\s*"rad-ox/drift"' -Quiet)) {
+    $signersFile = $rootSigners
 } elseif (($hereBase -eq 'install') -and (Test-Path -LiteralPath $srcVmod -PathType Leaf) -and (Test-Path -LiteralPath $srcMain -PathType Leaf) -and (Select-String -LiteralPath $srcVmod -Pattern "^\s*name:\s*'drift'\s*$" -Quiet)) {
     $signersFile = [IO.Path]::Combine($PSScriptRoot, 'release', 'RELEASE_SIGNERS')
 } elseif (($hereBase -eq 'scripts') -and ($parentBase -eq 'drift') -and (($grandBase -eq 'skill') -or ($grandBase -eq 'skills')) -and (Test-Path -LiteralPath $skillMd -PathType Leaf) -and (Select-String -LiteralPath $skillMd -Pattern '^name:\s*drift$' -Quiet) -and (Test-Path -LiteralPath $pkgVersion -PathType Leaf) -and ((Test-Path -LiteralPath ([IO.Path]::Combine($distRoot, 'install.sh')) -PathType Leaf) -or (Test-Path -LiteralPath ([IO.Path]::Combine($distRoot, 'install.ps1')) -PathType Leaf)) -and (Test-Path -LiteralPath $pkgPolicy -PathType Leaf) -and (Select-String -LiteralPath $pkgPolicy -Pattern '"repository"\s*:\s*"rad-ox/drift"' -Quiet)) {

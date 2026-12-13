@@ -69,7 +69,9 @@ fi
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 ver=${DRIFT_VERSION:-}
 if [ -z "$ver" ]; then
-	if [ -f "$here/../../../VERSION" ]; then
+	if [ -f "$here/VERSION" ]; then
+		ver=$(sed -n '1p' "$here/VERSION" | tr -d '\r\n')
+	elif [ -f "$here/../../../VERSION" ]; then
 		ver=$(sed -n '1p' "$here/../../../VERSION" | tr -d '\r\n')
 	elif [ -f "$here/../../VERSION" ]; then
 		ver=$(sed -n '1p' "$here/../../VERSION" | tr -d '\r\n')
@@ -101,6 +103,8 @@ grand_dir=${parent_dir%/*}
 grand_base=${grand_dir##*/}
 if [ -f "$here/RELEASE_SIGNERS" ]; then
 	signers="$here/RELEASE_SIGNERS"
+elif [ -f "$here/VERSION" ] && [ -f "$here/release/RELEASE_SIGNERS" ] && [ -f "$here/release/release-policy.json" ] && grep -qE '"repository"[[:space:]]*:[[:space:]]*"rad-ox/drift"' "$here/release/release-policy.json"; then
+	signers="$here/release/RELEASE_SIGNERS"
 elif [ "$here_base" = "install" ] && [ -f "$here/../v.mod" ] && [ -f "$here/../cmd/drift/main.v" ] && grep -qE "^[[:space:]]*name:[[:space:]]*'drift'[[:space:]]*$" "$here/../v.mod"; then
 	signers="$here/release/RELEASE_SIGNERS"
 elif [ "$here_base" = "scripts" ] && [ "$parent_base" = "drift" ] && { [ "$grand_base" = "skill" ] || [ "$grand_base" = "skills" ]; } && [ -f "$here/../SKILL.md" ] && grep -qE '^name:[[:space:]]*drift$' "$here/../SKILL.md" && [ -f "$here/../../../VERSION" ] && { [ -f "$here/../../../install.sh" ] || [ -f "$here/../../../install.ps1" ]; } && [ -f "$here/../../../release/release-policy.json" ] && grep -qE '"repository"[[:space:]]*:[[:space:]]*"rad-ox/drift"' "$here/../../../release/release-policy.json"; then

@@ -36,32 +36,20 @@ fn required_ui_capability_for(pred string, ptr string) string {
 fn check_ui_projection_guards(contract string, case_id string, doc json2.Any, proj_then map[string]string, then_map map[string]json2.Any) ! {
 	dm := j_map(doc) or { return }
 	is_ui_obs := str_field(dm, 'schema') == 'drift.ui-observation/1'
-	if !bool_field(dm, 'surface_found', true)
-		|| !bool_field(dm, 'surfaceFound', true)
-		|| (is_ui_obs && !bool_field(dm, 'surface_found', false)
-			&& !bool_field(dm, 'surfaceFound', false)) {
+	surface := ['surface_found', 'surfaceFound'].map(j_bool(at(dm, it)))
+	if surface.any(it == ?bool(false)) || (is_ui_obs && surface.all(it == none)) {
 		return error('${contract}.${case_id}: surface.missing')
 	}
 	if bool_field(map_field(dm, 'collector'), 'settle_timed_out', false)
-		|| arr_field(map_field(dm, 'evidence'), 'unverifiable_reasons').any(it is string
-			&& it.str() == 'ui.settle_timeout') {
+		|| json2.Any('ui.settle_timeout') in arr_field(map_field(dm, 'evidence'), 'unverifiable_reasons') {
 		return error('${contract}.${case_id}: ui.settle_timeout')
 	}
-	mut has_caps := false
-	mut caps := map[string]bool{}
-	if ca := j_arr(map_field(dm, 'adapter')['capabilities'] or { json2.Null{} }) {
-		has_caps = true
-		for it in ca {
-			if s := j_str(it) {
-				caps[s] = true
-			}
-		}
-	}
+	caps := j_arr(at(map_field(dm, 'adapter'), 'capabilities'))
 	for pred, exp in then_map {
-		ptr := proj_then[pred] or { '/' + escape_pointer(pred) }
-		if has_caps {
+		ptr := pred_pointer(proj_then, pred)
+		if ca := caps {
 			req_cap := required_ui_capability_for(pred, ptr)
-			if req_cap != '' && req_cap !in caps {
+			if req_cap != '' && json2.Any(req_cap) !in ca {
 				return error('${contract}.${case_id}: ui.capability_unverifiable:${req_cap} for then.${pred}')
 			}
 		}

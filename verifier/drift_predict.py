@@ -113,9 +113,10 @@ def load_verified_countergreen_inputs(
         raise ValueError("invalid evidence/1 envelope")
     prof_err = validate_profile(envelope)
     if prof_err not in ("", "non_positive_status"):
-        raise ValueError(f"invalid countergreen.replay@1 profile: {prof_err}")
-    if envelope.get("profile") != "countergreen.replay@1":
-        raise ValueError("receipt profile must be countergreen.replay@1")
+        raise ValueError(f"invalid countergreen.replay profile: {prof_err}")
+    profile = envelope.get("profile")
+    if profile not in ("countergreen.replay@1", "countergreen.replay@2"):
+        raise ValueError("receipt profile must be countergreen.replay@1 or countergreen.replay@2")
     vt = normalize_clock(verify_time) if verify_time else datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     vu = normalize_clock(envelope.get("valid_until"))
     if vt >= vu:
@@ -130,7 +131,8 @@ def load_verified_countergreen_inputs(
     if record_path is not None:
         nr_bytes = _read_confined_bytes(record_path)
         nr_dig = _sha256_bytes(nr_bytes)
-        expected_dig = native_by_role.get("record", "")
+        expected_role = "witness" if profile == "countergreen.replay@2" else "record"
+        expected_dig = native_by_role.get(expected_role, "")
         if not expected_dig or nr_dig != expected_dig:
             raise ValueError("predict.native_digest_mismatch")
         native_record = _parse_json_obj(nr_bytes)
@@ -176,31 +178,26 @@ def _choices_from_countergreen(
                 }
                 return when_map, choices, contrast
 
+    prof_name = str(envelope.get("profile") or "countergreen.replay@1")
+    pq = (native_record.get("oracle") or {}).get("policy_question") if isinstance(native_record, dict) and native_record.get("schema") == "countergreen.witness/2" else None
+    opts = [o for o in (pq.get("options") or []) if isinstance(o, dict)] if isinstance(pq, dict) else []
+    if len(opts) >= 2:
+        choices = [{"id": _slugify(str(o.get("label") or f"option-{i + 1}")), "label": f"{o.get('label')} — {o.get('acceptance_criterion')}", "expected_then": {"policy_outcome": _slugify(str(o.get("label") or f"option-{i + 1}"))}} for i, o in enumerate(opts[:4])]
+        return when_map, choices, {"head_claim": str(pq.get("question") or "Countergreen policy question (owner_decision: null)."), "witness_observation": "No automated winner; owner must settle or leave undetermined.", "observed_choice_id": "", "witness_choice_id": "", "expected_source": f"{prof_name} (unresolved_policy)"}
+
     if sem == "unresolved_policy":
         choices = [
             {"id": "policy-a", "label": "Option A — preserve strict boundary invariant", "expected_then": {"policy_outcome": "option_a"}},
             {"id": "policy-b", "label": "Option B — accept relaxed behavior on changed surface", "expected_then": {"policy_outcome": "option_b"}},
         ]
-        contrast = {
-            "head_claim": "Countergreen flagged an unresolved policy fork (owner_decision: null).",
-            "witness_observation": "No automated winner; owner must settle Option A vs Option B or leave undetermined.",
-            "observed_choice_id": "",
-            "witness_choice_id": "",
-            "expected_source": "countergreen.replay@1 (unresolved_policy)",
-        }
+        contrast = {"head_claim": "Countergreen flagged an unresolved policy fork (owner_decision: null).", "witness_observation": "No automated winner; owner must settle Option A vs Option B or leave undetermined.", "observed_choice_id": "", "witness_choice_id": "", "expected_source": f"{prof_name} (unresolved_policy)"}
         return when_map, choices, contrast
 
     choices = [
         {"id": "behavior-expected", "label": "Enforce independent oracle expectation (reject mismatch)", "expected_then": {"verdict": "oracle_expected", "mismatch_rejected": True}},
         {"id": "behavior-head", "label": "Preserve current HEAD behavior (accept observed output)", "expected_then": {"verdict": "head_observed", "mismatch_rejected": False}},
     ]
-    contrast = {
-        "head_claim": f"HEAD suite passed without catching {sem}.",
-        "witness_observation": f"Countergreen replay recorded {sem} ({res.get('replay_status')}) on {subj.get('id')}.",
-        "observed_choice_id": "behavior-head",
-        "witness_choice_id": "behavior-expected",
-        "expected_source": f"countergreen.replay@1 ({sem})",
-    }
+    contrast = {"head_claim": f"HEAD suite passed without catching {sem}.", "witness_observation": f"Countergreen replay recorded {sem} ({res.get('replay_status')}) on {subj.get('id')}.", "observed_choice_id": "behavior-head", "witness_choice_id": "behavior-expected", "expected_source": f"{prof_name} ({sem})"}
     return when_map, choices, contrast
 
 
@@ -229,7 +226,7 @@ def build_predict_session(
         sem = str(res.get("semantic_status") or "")
         rstat = str(res.get("replay_status") or "")
         src_meta = {
-            "kind": "countergreen.replay@1",
+            "kind": str(env.get("profile") or "countergreen.replay@1"),
             "issuer": str(env.get("issuer") or ""),
             "origins": list(env.get("origins") or []),
             "snapshot": str(subj.get("snapshot") or ""),
@@ -595,20 +592,11 @@ def answer_deck_prediction(req_doc: dict[str, Any], sealed_reveal: dict[str, Any
     prompt = req_doc.get("predict_prompt")
     if not isinstance(prompt, dict) or not isinstance(sealed_reveal, dict):
         raise ValueError("no active predict prompt")
-    res = answer_prediction(
-        prompt,
-        sealed_reveal,
-        choice_id=str(req_body.get("choice_id") or ""),
-        note=str(req_body.get("note") or ""),
-    )
+    res = answer_prediction(prompt, sealed_reveal, choice_id=str(req_body.get("choice_id") or ""), note=str(req_body.get("note") or ""))
     resp = json.dumps({
-        "session_id": res["session_id"],
-        "question_preceded_reveal": res["question_preceded_reveal"],
-        "prediction": res["prediction"],
-        "alignment": res["alignment"],
-        "reveal": res["reveal"],
-        "draft_available": res["draft"] is not None,
-        "draft_toml": (res["draft"] or {}).get("toml_snippet", ""),
+        "session_id": res["session_id"], "question_preceded_reveal": res["question_preceded_reveal"],
+        "prediction": res["prediction"], "alignment": res["alignment"], "reveal": res["reveal"],
+        "draft_available": res["draft"] is not None, "draft_toml": (res["draft"] or {}).get("toml_snippet", ""),
         "discrimination_check": res.get("discrimination_check"),
     }).encode("utf-8")
     return res, resp
@@ -616,25 +604,18 @@ def answer_deck_prediction(req_doc: dict[str, Any], sealed_reveal: dict[str, Any
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="drift_predict.py", description=__doc__.splitlines()[0])
-    sub = parser.add_subparsers(dest="cmd", required=True)
-    pe = sub.add_parser("evaluate-draft", help="Verify a drift.predict-draft/1 case discriminates two observations.")
-    pe.add_argument("--draft", type=Path, required=True)
-    pe.add_argument("--predicted-obs", type=Path, required=True)
-    pe.add_argument("--contrasting-obs", type=Path, required=True)
+    pe = parser.add_subparsers(dest="cmd", required=True).add_parser("evaluate-draft")
+    for flag in ("--draft", "--predicted-obs", "--contrasting-obs"):
+        pe.add_argument(flag, type=Path, required=True)
     pe.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     try:
-        draft = _parse_json_obj(_read_confined_bytes(args.draft))
-        pred_o = _parse_json_obj(_read_confined_bytes(args.predicted_obs))
-        cont_o = _parse_json_obj(_read_confined_bytes(args.contrasting_obs))
+        draft, pred_o, cont_o = (_parse_json_obj(_read_confined_bytes(p)) for p in (args.draft, args.predicted_obs, args.contrasting_obs))
     except (DuplicateKeyError, OSError, ValueError) as exc:
         print(f"drift_predict.py: {exc}", file=sys.stderr)
         return 2
     res = evaluate_draft_discrimination(draft, pred_o, cont_o)
-    if args.json:
-        print(json.dumps(res, indent=2, sort_keys=True))
-    else:
-        print(f"predict draft discrimination: {'ok' if res['discriminates'] else 'failed'}")
+    print(json.dumps(res, indent=2, sort_keys=True) if args.json else f"predict draft discrimination: {'ok' if res['discriminates'] else 'failed'}")
     return 0 if res["discriminates"] else 1
 
 

@@ -1,0 +1,48 @@
+name: DRIFT Pro / Enterprise Pilot & Commercial Inquiry
+description: Request a DRIFT Pro or Enterprise commercial license, evaluation agreement, or guided team pilot.
+title: "[Pilot / Commercial] "
+labels: ["commercial-inquiry"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for **DRIFT Pro**, **DRIFT Enterprise**, or guided team pilot inquiries (separate from complimentary [Open-Source Maintainer Grants](https://github.com/rad-ox/drift/issues/new?template=oss_grant.yml)).
+        **Do not post secrets, credentials, or confidential source code** in this issue; share only high-level scope and a contact handle for follow-up.
+
+  - type: dropdown
+    id: inquiry_type
+    attributes:
+      label: Inquiry Type
+      options:
+        - Guided Team Pilot (1 repository, critical rules)
+        - DRIFT Pro Commercial License
+        - DRIFT Enterprise Commercial License
+        - Evaluation Agreement / Governance Review
+    validations:
+      required: true
+
+  - type: input
+    id: organization
+    attributes:
+      label: Team or Organization
+      description: Organization name or GitHub org handle.
+      placeholder: "acme-eng"
+    validations:
+      required: true
+
+  - type: input
+    id: stack
+    attributes:
+      label: Primary Stack & CI
+      description: Main languages, test runners, and CI provider.
+      placeholder: "Python (pytest), TypeScript (node:test), GitHub Actions"
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope & Follow-Up Preference
+      description: Describe the workflows or critical rules you want to protect and how you prefer to coordinate a private follow-up.
+    validations:
+      required: true

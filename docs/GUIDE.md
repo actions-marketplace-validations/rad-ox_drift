@@ -3,7 +3,7 @@
 **English** · [Italiano](GUIDE.it.md)
 
 <p align="center">
-  <img src="assets/workflow.svg" alt="DRIFT Verification Loop" width="100%" />
+  <img src="../assets/workflow.svg" alt="DRIFT Verification Loop" width="100%" />
 </p>
 
 DRIFT Assurance (`rad-ox/drift`) keeps one behaviour contract per slice in `.drift/contracts/<id>.toml`.
@@ -55,7 +55,7 @@ Each level delivers standalone value—stop where the cost stops paying, or clim
 
 ### 1. Initialize an Area
 
-For a new project, [`drift start <owner>`](docs/cli.md#drift-start) bootstraps the `.drift` area with a bundled profile and a draft contract. For this HTTP example, run `drift start alice . --profile http-json@1`. Replace the draft's `todo` values before owner approval.
+For a new project, [`drift start <owner>`](cli.md#drift-start) bootstraps the `.drift` area with a bundled profile and a draft contract. For this HTTP example, run `drift start alice . --profile http-json@1`. Replace the draft's `todo` values before owner approval.
 
 Alternatively, initialize only the area configuration. It defaults to `proof = "verified"` with observations and redundancy-erosion gating active; pass `--bound` for shadow/JUnit onboarding, or inspect all options with `drift explain policy`:
 
@@ -64,7 +64,7 @@ drift init alice .                # or: drift init alice . --bound
 drift approve .drift/config.toml --by alice
 ```
 
-For optional local-only trace capture, see [`drift record`](docs/cli.md#drift-record) (not for CI). For experimental, read-only agent inspection, see [`drift mcp`](docs/cli.md#drift-mcp). For CI that loads protected base policy, see the [GitHub Actions workflow](docs/workflows/github-actions.md#standalone-verifier-companions).
+For optional local-only trace capture, see [`drift record`](cli.md#drift-record) (not for CI). For experimental, read-only agent inspection, see [`drift mcp`](cli.md#drift-mcp). For CI that loads protected base policy, see the [GitHub Actions workflow](workflows/github-actions.md#standalone-verifier-companions).
 
 ### 2. Scaffold a Slice Contract
 
@@ -205,9 +205,9 @@ then.currency = { not_in = ["UNKNOWN"] }
 
 - **Relational `then` tables (`0.3`):** numeric intervals (`min`, `max`), tolerances (`eq` with `tol.abs` / `tol.rel`), trajectories (`series`), lengths (`len.min`, `len.max`), finite sets (`in`, `not_in`), string affixes (`prefix`, `suffix`, `contains`), recursive payload keys (`keys.allow`, `keys.forbid`), cross-field comparisons (`peer.le`, `peer.ge`, `peer.eq`), affine sums (`peer.sum`), and double-entry conservation (`peer.balance`). Literal maps use `eq = { ... }`.
 - **`[invariants]`, `[assurance.guards]` & case `writes` frames:** `[invariants]` apply across all cases; `cases.<id>.writes` restricts which `scope.writes` resources a case may mutate; `[assurance.guards]` declares static `target` globs and dynamic `forbid_touched` guards under the separate `dr2a:` assurance seal.
-- **Need Shadow Mode on an existing repo?** `--state-dir` fails closed: first run `drift init <owner> --state-dir <dir>` from the repository root. See **[docs/adopt/existing-repo.md](docs/adopt/existing-repo.md)**.
+- **Need Shadow Mode on an existing repo?** `--state-dir` fails closed: first run `drift init <owner> --state-dir <dir>` from the repository root. See **[docs/adopt/existing-repo.md](adopt/existing-repo.md)**.
 - **Need a zero-write audit?** Prefix `pure_read` commands with `DRIFT_NO_OPS_LOG=1`: `status` (Free), or `plan` and `sweep` without `--apply` or other output-writing options (Pro+). This leaves the entire directory tree byte-identical by suppressing writes to the ops log and local cache. `DRIFT_NO_CACHE=1` bypasses the cache only; it does not disable ops logging.
-- **Need performance budgets, security receipts, formal proofs, simulation replay, UI sequences, or cutover parity?** See the dedicated workflow guides in **[docs/workflows/](docs/workflows/formal-and-regulated.md)**.
+- **Need performance budgets, security receipts, formal proofs, simulation replay, UI sequences, or cutover parity?** See the dedicated workflow guides in **[docs/workflows/](workflows/formal-and-regulated.md)**.
 
 ---
 
@@ -334,7 +334,7 @@ PYTHONPATH="$HOME/.local/share/drift/bridges" DRIFT_STRICT_WHEN=1 drift run --ev
 
 For Rust (Free+), use the native `drift_rust` bridge: `integrations/rust/` is the source checkout path; `bridges/rust/` is the path in the installed kit. Offline, unpack the `drift_rust` `.crate` archive and use the extracted crate as a Cargo path dev-dependency. Bind tests with `run_drift_case` so Cargo emits proof shards through the native bridge rather than an ad-hoc Python script.
 
-All 12 zero-dependency bridges—plus compiled `drift.bridge-plan/2` (`.plans/<id>.plan.json`) zero-binary execution, `drift eval`, and Free black-box adapter certification (`drift bridge certify`)—are documented in one place: **[docs/bridges.md](docs/bridges.md)**.
+All 12 zero-dependency bridges—plus compiled `drift.bridge-plan/2` (`.plans/<id>.plan.json`) zero-binary execution, `drift eval`, and Free black-box adapter certification (`drift bridge certify`)—are documented in one place: **[docs/bridges.md](bridges.md)**.
 
 ---
 
@@ -342,24 +342,24 @@ All 12 zero-dependency bridges—plus compiled `drift.bridge-plan/2` (`.plans/<i
 
 Once Level 0–1 is green on your first slices, add only the workflow modules you need:
 
-- **Incremental CI & multi-agent waves (`Pro`):** run only affected tests (`drift select --plan/--cmd/--build-graph`), reuse untouched proofs (`gate --base HEAD`), orient agents with `@recall`, schedule parallel waves (`drift plan --pack ready --active --compile-edges`), verify slice boundaries before review (`drift plan --verify-slice`), emit replayable `drift.certificate/1` proofs (`--certificates`), and scaffold from OpenAPI/AsyncAPI → **[docs/workflows/incremental-and-waves.md](docs/workflows/incremental-and-waves.md)**.
+- **Incremental CI & multi-agent waves (`Pro`):** run only affected tests (`drift select --plan/--cmd/--build-graph`), reuse untouched proofs (`gate --base HEAD`), orient agents with `@recall`, schedule parallel waves (`drift plan --pack ready --active --compile-edges`), verify slice boundaries before review (`drift plan --verify-slice`), emit replayable `drift.certificate/1` proofs (`--certificates`), and scaffold from OpenAPI/AsyncAPI → **[docs/workflows/incremental-and-waves.md](workflows/incremental-and-waves.md)**.
   - **Cross-worker overlap triage:** run `drift plan .drift/contracts --overlaps compact --json` to distinguish `ww:` write/write mutex collisions from ordered `rw:` read/write dependencies.
 - **Sweep hygiene (`Pro` and above; `--flow` requires Enterprise):** with `[policy]` `pack = "core@1"`, use `[policy].ignore` for fixtures, evals, and spikes to suppress `code.unowned_import` findings (and dead-glob/duplicate-symbol noise on ignored paths). The raw `unowned` and `suggested_ignores` lists still inventory unbound files. Use `[policy].uncovered` instead for real modules not yet covered by contracts.
-- **High-assurance policy & mutation proofs (`Enterprise`):** enforce `[policy]` `pack = "core@1"` with listed `approvers` and `proof = "killed"` (`drift mutants`), cross-contract flow audits (`sweep --flow --simplify`), conflict relief explanations (`review --base --explain-conflicts`), and OpenSSH-signed release attestations (`gate --attest --ssh-sign --trust-root --as junit`) → **[docs/workflows/incremental-and-waves.md](docs/workflows/incremental-and-waves.md)** & **[docs/workflows/formal-and-regulated.md](docs/workflows/formal-and-regulated.md)**.
+- **High-assurance policy & mutation proofs (`Enterprise`):** enforce `[policy]` `pack = "core@1"` with listed `approvers` and `proof = "killed"` (`drift mutants`), cross-contract flow audits (`sweep --flow --simplify`), conflict relief explanations (`review --base --explain-conflicts`), and OpenSSH-signed release attestations (`gate --attest --ssh-sign --trust-root --as junit`) → **[docs/workflows/incremental-and-waves.md](workflows/incremental-and-waves.md)** & **[docs/workflows/formal-and-regulated.md](workflows/formal-and-regulated.md)**.
   - **What `killed` proves:** bound tests detect synthetic mutations to contract assertions. Use `drift mutants` with `--cases <id>` to focus on one case. This is not application-code mutation testing or adversarial code review.
 - **Specialized workflows:**
-  - **[Shadow Mode & Brownfield Adoption](docs/adopt/existing-repo.md)** (`Free` / `Pro`)
-  - **[AI Agents, Hooks & `drift-ask-ui`](docs/adopt/ai-agents.md)** (`Free` / `Pro` / `Enterprise`)
-  - **[Legacy Carve-Outs & Cutover](docs/workflows/legacy-cutover.md)** (JUnit 4, PHP, COBOL, WSDL, `[assurance.cutover]`)
-  - **[Real-Time & Simulation](docs/workflows/realtime-and-simulation.md)** (`series`, `tol`, `peer.balance`, `sim-receipt/1`, zero-alloc budgets)
-  - **[UI Sequence Observation](docs/workflows/ui-sequences.md)** (`drift.ui-observation/1`)
-  - **[Multi-Repo Grants, Pacts & Federation](docs/workflows/multi-repo-governance.md)** (`export grant`, `drift pact`, `export boundary`)
+  - **[Shadow Mode & Brownfield Adoption](adopt/existing-repo.md)** (`Free` / `Pro`)
+  - **[AI Agents, Hooks & `drift-ask-ui`](adopt/ai-agents.md)** (`Free` / `Pro` / `Enterprise`)
+  - **[Legacy Carve-Outs & Cutover](workflows/legacy-cutover.md)** (JUnit 4, PHP, COBOL, WSDL, `[assurance.cutover]`)
+  - **[Real-Time & Simulation](workflows/realtime-and-simulation.md)** (`series`, `tol`, `peer.balance`, `sim-receipt/1`, zero-alloc budgets)
+  - **[UI Sequence Observation](workflows/ui-sequences.md)** (`drift.ui-observation/1`)
+  - **[Multi-Repo Grants, Pacts & Federation](workflows/multi-repo-governance.md)** (`export grant`, `drift pact`, `export boundary`)
 
 ---
 
 ## Editor Autocompletion & LSP (VS Code, Neovim, Helix & JetBrains)
 
-DRIFT ships both a read-only **Free LSP 3.17 server (`drift lsp`)** with a zero-dependency VS Code extension (live push/pull `drift check` diagnostics, contract outline, compact-capsule hover, confined go-to-definition, `workspace/symbol`, and opt-in formatting—see **[docs/editors.md](docs/editors.md)**) and JSON Schemas with inline property descriptions for contracts, profiles, proof events, and `.drift/config.toml` (installed in `~/.local/share/drift/schemas/` on Linux/macOS and `%LOCALAPPDATA%\Programs\drift\schemas\` on Windows, or `schemas/` in this repository).
+DRIFT ships both a read-only **Free LSP 3.17 server (`drift lsp`)** with a zero-dependency VS Code extension (live push/pull `drift check` diagnostics, contract outline, compact-capsule hover, confined go-to-definition, `workspace/symbol`, and opt-in formatting—see **[docs/editors.md](editors.md)**) and JSON Schemas with inline property descriptions for contracts, profiles, proof events, and `.drift/config.toml` (installed in `~/.local/share/drift/schemas/` on Linux/macOS and `%LOCALAPPDATA%\Programs\drift\schemas\` on Windows, or `schemas/` in this repository).
 
 Run `drift init <owner> . --taplo` to scaffold a `.taplo.toml` wiring all `.drift/**/*.toml` files automatically, or add the following to `.vscode/settings.json` (with the **Even Better TOML** / Taplo extension installed):
 

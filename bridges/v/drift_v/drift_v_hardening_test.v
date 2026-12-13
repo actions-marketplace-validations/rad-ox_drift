@@ -2,7 +2,7 @@ module drift_v
 
 import os
 import time
-import x.json2 { Any, Null }
+import x.json2 { Any }
 
 const shard_child = 'DRIFT_V_TEST_SHARD_DIR'
 
@@ -114,7 +114,7 @@ fn test_projected_need_set_preserves_peer_invariant_and_frame() ! {
 	assert resolve_pointer(obs, '/data/1/$$count')?.json_str() == '9007199254740991'
 	assert resolve_pointer(obs, '/~0~1')?.json_str() == '9007199254740991'
 	assert resolve_pointer(obs, '/data/1/map/b')?.int() == 2
-	assert resolve_pointer(obs, '/nil')? is Null
+	assert resolve_pointer(obs, '/nil')? is json2.Null
 	for absent in ['/missing', '/unused', '/_frame'] {
 		assert resolve_pointer(obs, absent) == none
 	}

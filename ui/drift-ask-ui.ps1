@@ -298,11 +298,38 @@ function Get-WorkspaceIdentity([string]$AreaPath) {
     return @{ project_name = $proj; worktree_name = $wt; is_linked_worktree = $isWt; git_branch = $branch; workspace_path = $compact }
 }
 
+$ConfigTarget = '.drift/config.toml'
+
+function Get-AreaConfigCheck([string]$DriftBin) {
+    $raw = (& $DriftBin 'check' $ConfigTarget '--json') -join "`n"
+    if ($LASTEXITCODE -notin @(0, 1)) { throw "$ConfigTarget`: drift check failed" }
+    $doc = $raw | ConvertFrom-Json
+    $files = @($doc.files)
+    if ($files.Count -ne 1 -or -not $files[0].PSObject.Properties['config_approval'] -or (-not $doc.ok -and -not $files[0].findings)) {
+        throw "$ConfigTarget`: drift check did not return valid config approval data: $raw"
+    }
+    return $files[0]
+}
+
+function Assert-SameArea([string]$Selector) {
+    $full = [IO.Path]::GetFullPath([IO.Path]::Combine($area, $Selector))
+    $dir = if (Test-Path -LiteralPath $full -PathType Container) { $full } else { [IO.Path]::GetDirectoryName($full) }
+    if (($full -ne $area -and -not $full.StartsWith($area.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) -or
+        (Find-AreaRoot $dir) -ne $area) {
+        Stop-Broker 'desktop approval requires selectors from the same adopted area' 2
+    }
+}
+
 function Get-TargetStates([string]$DriftBin, [string]$AreaPath, [string[]]$Targets) {
     $map = @{}
     if (-not $Targets -or $Targets.Count -eq 0) { return $map }
     Push-Location -LiteralPath $AreaPath
     try {
+        if ($Targets -contains $ConfigTarget) {
+            $map[$ConfigTarget] = [string](Get-AreaConfigCheck $DriftBin).config_approval.state
+            $Targets = @($Targets | Where-Object { $_ -ne $ConfigTarget })
+        }
+        if ($Targets.Count -eq 0) { return $map }
         $stArgs = @('status') + $Targets + @('--detail', 'guided', '--json')
         $stRaw = (& $DriftBin @stArgs 2>$null) -join "`n"
         if ($LASTEXITCODE -in @(0, 1) -and $stRaw.Trim()) {
@@ -315,6 +342,53 @@ function Get-TargetStates([string]$DriftBin, [string]$AreaPath, [string[]]$Targe
         }
     } catch {} finally { Pop-Location }
     return $map
+}
+
+function Get-PreflightItems([string[]]$CommandArgs, [string]$Field) {
+    $previousCache = $env:DRIFT_NO_CACHE
+    $previousOpsLog = $env:DRIFT_NO_OPS_LOG
+    try {
+        $env:DRIFT_NO_CACHE = '1'
+        $env:DRIFT_NO_OPS_LOG = '1'
+        $raw = (& $driftExe @CommandArgs) -join "`n"
+        $rc = $LASTEXITCODE
+    } finally {
+        $env:DRIFT_NO_CACHE = $previousCache
+        $env:DRIFT_NO_OPS_LOG = $previousOpsLog
+    }
+    if ($rc -notin @(0, 1)) { Stop-Broker "preflight drift $($CommandArgs[0]) failed: $raw" }
+    try { $result = $raw | ConvertFrom-Json } catch { Stop-Broker "invalid preflight JSON: $_" }
+    if (-not $result -or -not $result.PSObject.Properties['ok'] -or $result.ok -isnot [bool] -or
+        -not $result.PSObject.Properties[$Field] -or $result.$Field -isnot [array]) {
+        Stop-Broker "preflight drift $($CommandArgs[0]) did not return valid $Field JSON"
+    }
+    $result.$Field
+}
+
+function Get-TargetFlowIssues([object[]]$Issues, [string[]]$Targets) {
+    $paths = @($Targets | ForEach-Object { [IO.Path]::GetFullPath([IO.Path]::Combine($area, $_)) })
+    foreach ($issue in $Issues) {
+        if ($issue.kind -notin @('resource.dead_write', 'resource.write_conflict', 'resource.projection_conflict',
+                'surface.duplicate', 'code.forbidden_import')) { continue }
+        $files = if ($issue.PSObject.Properties['file']) { @($issue.file) } else { @($issue.files) }
+        foreach ($file in $files) {
+            if ($paths -contains [IO.Path]::GetFullPath([IO.Path]::Combine($area, $file))) {
+                $issue
+                break
+            }
+        }
+    }
+}
+
+function Stop-Preflight([object[]]$Issues, [string[]]$CommandArgs) {
+    $quoted = @($CommandArgs | ForEach-Object {
+        if ($_ -cmatch '^[-a-zA-Z0-9_./]+$') { $_ } else { "'" + $_.Replace("'", "''") + "'" }
+    })
+    Write-Output (@{
+        schema = 'drift.ui-result/1'; status = 'preflight_blocked'; approval_writes = 0
+        issues = $Issues; next_command = 'drift ' + ($quoted -join ' ')
+    } | ConvertTo-Json -Depth 20 -Compress)
+    exit 1
 }
 
 if ($RawArgs.Count -eq 1 -and $RawArgs[0] -eq '--off') {
@@ -391,8 +465,46 @@ if (-not $driftExe) {
 }
 if (-not $driftExe) { Stop-Broker 'cannot locate drift.exe' 2 }
 
+$configItem = $null
+$configPath = Join-Path $area $ConfigTarget
 Push-Location -LiteralPath $area
 try {
+    foreach ($sel in $Selectors) { Assert-SameArea $sel }
+    $checkArgs = @('check') + $Selectors + @('--json')
+    $Selectors = @($Selectors | Where-Object {
+        [IO.Path]::GetFullPath([IO.Path]::Combine($area, $_)) -ne $configPath
+    })
+    if ($Selectors.Count -eq 0) { Stop-Broker 'desktop approval needs at least one contract selector alongside config.toml' 2 }
+    $issues = @(foreach ($entry in @(Get-PreflightItems $checkArgs 'files')) {
+        foreach ($finding in $entry.findings) {
+            if ($finding.code -clike 'DR-E*' -and $finding.code -cnotin @('DR-E601', 'DR-E602')) {
+                $finding | Add-Member -NotePropertyName 'file' -NotePropertyValue $entry.file -PassThru
+            }
+        }
+    })
+    if ($issues.Count) { Stop-Preflight $issues $checkArgs }
+    if ((Test-IsReparse $configPath) -or (Test-IsReparse (Split-Path -Parent $configPath))) {
+        Stop-Broker "$ConfigTarget`: area config must not use a symlink" 2
+    }
+    if (Test-Path -LiteralPath $configPath) {
+        if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) {
+            Stop-Broker "$ConfigTarget`: area config must be a regular file" 2
+        }
+        $cfgHash = (Get-FileHash -LiteralPath $configPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        try { $checked = Get-AreaConfigCheck $driftExe } catch { Stop-Broker $_.Exception.Message 2 }
+        if ((Get-FileHash -LiteralPath $configPath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $cfgHash) {
+            Stop-Broker "$ConfigTarget`: config changed during check" 2
+        }
+        $summary = $checked.config_approval
+        $findings = @($checked.findings | Where-Object { $_ })
+        if ($summary.state -ne 'current' -or $findings.Count -gt 0) {
+            if ($summary.state -notin @('absent', 'stale') -or @($findings | Where-Object { $_.code -ne 'DR-E601' }).Count -gt 0) {
+                Stop-Broker "$ConfigTarget`: invalid area config: $($findings | ConvertTo-Json -Compress)" 2
+            }
+            $configItem = @{ path = $ConfigTarget; ref = "sha256:$cfgHash"; state = $summary.state
+                pack = $summary.pack; proof = $summary.proof; approvers = $summary.approvers }
+        }
+    }
     $verOut = & $driftExe 'version' '--json'
     if ($LASTEXITCODE -ne 0) { Stop-Broker 'drift version --json failed' 2 }
     $verDoc = ($verOut -join "`n") | ConvertFrom-Json
@@ -407,19 +519,30 @@ try {
         if ($LASTEXITCODE -eq 0) { $hasHead = $true }
     }
 
-    $revArgs = @('review') + $Selectors
-    if (($caps -contains 'incremental_baseline') -and $hasHead) {
-        $revArgs += @('--base', 'HEAD', '--delta')
-    }
-    $revArgs += @('--detail', 'guided', '--as', 'json')
+    $plainReview = @('review') + $Selectors + @('--detail', 'guided', '--as', 'json')
+    $useDelta = ($caps -contains 'incremental_baseline') -and $hasHead
+    $revArgs = if ($useDelta) { $plainReview + @('--base', 'HEAD', '--delta') } else { $plainReview }
+    $flowArgs = @('sweep', 'check', '.drift/contracts', '--root', $area, '--flow', '--json')
+    $flowRan = ($caps -contains 'flow_refactor') -and (Test-Path -LiteralPath '.drift/contracts' -PathType Container)
+    $flowReport = @(if ($flowRan) { Get-PreflightItems $flowArgs 'issues' })
     $revRaw = (& $driftExe @revArgs) -join "`n"
-    if ($LASTEXITCODE -eq 2) { Stop-Broker 'drift review failed' 2 }
+    if ($LASTEXITCODE -notin @(0, 1)) { Stop-Broker 'drift review failed' 2 }
     $doc = $revRaw | ConvertFrom-Json
+    if ($configItem -and $useDelta -and (-not $doc.PSObject.Properties['review_snapshot'] -or -not $doc.review_snapshot -or -not $doc.review_snapshot.targets)) {
+        $revRaw = (& $driftExe @plainReview) -join "`n"
+        if ($LASTEXITCODE -notin @(0, 1)) { Stop-Broker 'drift review failed' 2 }
+        $doc = $revRaw | ConvertFrom-Json
+    }
 } finally {
     Pop-Location
 }
 
 $snap = if ($doc.PSObject.Properties['review_snapshot']) { $doc.review_snapshot } else { $null }
+$contractTargets = @(if ($snap -and $snap.PSObject.Properties['targets']) {
+    $snap.targets | ForEach-Object { [string]$_.path }
+})
+$issues = @(Get-TargetFlowIssues $flowReport $contractTargets)
+if ($issues.Count) { Stop-Preflight $issues $flowArgs }
 $revRef = if ($snap -and $snap.PSObject.Properties['review_ref']) { [string]$snap.review_ref } else { '' }
 $attemptId = ([Guid]::NewGuid().ToString('N').Substring(0, 20))
 
@@ -427,7 +550,12 @@ function Invoke-Fallback([string]$Reason) {
     $fbSnap = [IO.Path]::Combine($rtBase, "fallback-$attemptId.review.json")
     Write-Utf8NoBom $fbSnap $revRaw
     $who = if ($cfg.owner) { $cfg.owner } else { '<owner>' }
-    $nextCmd = if ($revRef) { "drift approve --reviewed `"$fbSnap`" --expect-review $revRef --by `"$who`"" } else { '' }
+    $cfgFlag = if ($configItem) { " --expect-config $($configItem.ref)" } else { '' }
+    $nextCmd = if ($revRef) { "drift approve --reviewed `"$fbSnap`" --expect-review $revRef$cfgFlag --by `"$who`"" } else { '' }
+    if ($configItem) {
+        $apList = if ($configItem.approvers -and @($configItem.approvers).Count -gt 0) { (@($configItem.approvers) -join ', ') } else { 'not restricted' }
+        [Console]::Error.WriteLine("Pending config: $($configItem.path) ($($configItem.state); pack=$($configItem.pack), proof=$($configItem.proof), approvers=$apList, ref=$($configItem.ref)). --expect-config pins exact file bytes only; review both .drift/config.toml and the snapshot before running Next command.")
+    }
     $payload = @{
         approval_writes = 0
         next_command = $nextCmd
@@ -438,6 +566,7 @@ function Invoke-Fallback([string]$Reason) {
         snapshot_file = $fbSnap
         status = 'fallback'
     }
+    if ($configItem) { $payload['config_approval'] = $configItem }
     Write-Output ($payload | ConvertTo-Json -Compress)
     if ($nextCmd) { [Console]::Error.WriteLine("Next command: $nextCmd") }
     exit 10
@@ -462,7 +591,8 @@ if ($cfg.mode -in @('', 'off', 'none')) { Invoke-Fallback 'ui_disabled' }
 if ($cfg.mode -eq 'web-deck') { Invoke-Fallback 'web_deck_requires_posix_or_python_entrypoint' }
 if ($cfg.mode -ne 'custom' -and (($env:CI -and $env:CI.ToLowerInvariant() -in @('1', 'true')) -or $env:SSH_CONNECTION)) { Invoke-Fallback 'headless_or_ci' }
 
-if ([string]$doc.next_actor -ne 'user') {
+if ([string]$doc.next_actor -ne 'user' -and -not ($configItem -and $snap -and $snap.targets)) {
+    foreach ($reason in $doc.blocking_reasons) { [Console]::Error.WriteLine([string]$reason) }
     Write-Output (@{
         approval_writes = 0
         next_actor = $doc.next_actor
@@ -837,7 +967,7 @@ foreach ($c in @($doc.contracts)) {
     $cIntent = $(if ($c.PSObject.Properties['intent']) { [string]$c.intent } else { '' })
     $intentById[$cid] = $cIntent
     $bd = if ($c.PSObject.Properties['baseline_delta'] -and $c.baseline_delta) { $c.baseline_delta } else { $null }
-    $coarsened = if ($bd -and $bd.PSObject.Properties['coarsened']) { @($bd.coarsened | ForEach-Object { [string]$_ }) } else { @() }
+    $coarsened = @(if ($bd -and $bd.PSObject.Properties['coarsened']) { $bd.coarsened | ForEach-Object { [string]$_ } })
     $rawWits = if ($bd -and $bd.PSObject.Properties['relaxation_witnesses']) { @($bd.relaxation_witnesses) } else { @() }
     $relaxedCount += $coarsened.Count
     $relItems = Format-HumanRelaxations $coarsened $rawWits
@@ -1018,7 +1148,8 @@ foreach ($q in $apprQs) {
     })
 }
 
-$targs = if ($snap -and $snap.PSObject.Properties['targets']) { @($snap.targets) } else { @() }
+$targs = @(if ($snap -and $snap.PSObject.Properties['targets']) { $snap.targets })
+foreach ($target in $targs) { Assert-SameArea ([string]$target.path) }
 $targetItems = @($targs | ForEach-Object { @{ path = [string]$_.path; behavior_digest = [string]$_.digest; assurance_digest = [string]$_.assurance_digest } })
 $canSeal = [bool]($revRef -and $apprDecs.Count -eq 0 -and $apprQs.Count -eq 0 -and @($doc.blocking_reasons).Count -eq 0)
 $suggOwner = if ($cfg.owner) { '' } else { Get-HostSuggestedOwner }
@@ -1191,8 +1322,13 @@ function Get-WaveForecast([string]$DriftCli, [string]$AreaPath, [string[]]$CapsL
     }
 }
 
-$wfObj = Get-WaveForecast $driftBin $area $caps $edition $targs.Count
+$wfObj = Get-WaveForecast $driftExe $area $caps $edition $targs.Count
 if ($null -ne $wfObj) { $reqObj['wave_forecast'] = $wfObj }
+if ($configItem) { $reqObj['config_approval'] = $configItem }
+if ($caps -notcontains 'flow_refactor') {
+    $reqObj['flow_note'] = 'flow coherence not evaluated in this edition'
+    $reqObj['kernel_banner'] += "  |  $($reqObj.flow_note)"
+}
 Write-Utf8NoBom $reqFile ($reqObj | ConvertTo-Json -Depth 10 -Compress)
 
 try {
@@ -1239,11 +1375,19 @@ $effOwner = ([string]$gest.confirmed_owner).Trim()
 if (-not $effOwner) { Stop-Broker 'approve gesture requires non-empty owner' 2 }
 
 $targetPaths = @($targs | ForEach-Object { [string]$_.path } | Where-Object { $_ })
+if ($targetPaths.Count -eq 0) { Stop-Broker 'approval needs at least one confirmed contract' 2 }
+if ($configItem) {
+    if (-not $gest.PSObject.Properties['confirmed_config_ref'] -or $gest.confirmed_config_ref -cne $configItem.ref) {
+        Stop-Broker 'pending area config.toml requires explicit confirmation' 2
+    }
+    $targetPaths = @($ConfigTarget) + $targetPaths
+}
 $areaHash = ([BitConverter]::ToString(([Security.Cryptography.SHA256]::Create()).ComputeHash($Utf8NoBom.GetBytes($area)))).Replace('-', '').Substring(0, 16)
 $areaMtx = New-Object System.Threading.Mutex($false, "Local\DriftUi_AreaLock_$areaHash")
 $areaLocked = $false
 try {
     try { $areaLocked = $areaMtx.WaitOne([TimeSpan]::FromSeconds(15)) } catch [System.Threading.AbandonedMutexException] { $areaLocked = $true }
+    if (-not $areaLocked) { Stop-Broker 'could not lock area for approval' 2 }
     $curState = if (Test-Path -LiteralPath $stateFile -PathType Leaf) { ([IO.File]::ReadAllText($stateFile, $Utf8NoBom)).Trim() } else { '' }
     if ($curState -ne 'pending') { Stop-Broker "request $attemptId is '$curState', refusing commit" 2 }
     Write-Utf8NoBom $stateFile "committing`n"
@@ -1251,9 +1395,22 @@ try {
     $preStates = Get-TargetStates $driftExe $area $targetPaths
     Push-Location -LiteralPath $area
     try {
+        if ($flowRan) {
+            $issues = @(Get-TargetFlowIssues @(Get-PreflightItems $flowArgs 'issues') $contractTargets)
+            if ($issues.Count) {
+                Write-Utf8NoBom $stateFile "rejected`n"
+                Stop-Preflight $issues $flowArgs
+            }
+        }
         $apprArgs = @('approve', '--reviewed', $snapFile, '--expect-review', $revRef, '--by', $effOwner)
+        if ($configItem) { $apprArgs += @('--expect-config', $configItem.ref) }
         if ($cfg.ssh_sign_key) { $apprArgs += @('--ssh-sign', $cfg.ssh_sign_key) }
-        $apprOut = & $driftExe @apprArgs 2>&1
+        $apprOut = & {
+            # Windows PowerShell wraps redirected native stderr in error records.
+            $ErrorActionPreference = 'Continue'
+            $PSNativeCommandUseErrorActionPreference = $false
+            & $driftExe @apprArgs 2>&1
+        }
         $apprCode = $LASTEXITCODE
     } finally {
         Pop-Location
@@ -1263,7 +1420,7 @@ try {
     $newlyApproved = @($targetPaths | Where-Object { $postStates[$_] -eq 'current' -and $preStates[$_] -ne 'current' }).Count
     $totalCurrent = @($targetPaths | Where-Object { $postStates[$_] -eq 'current' }).Count
     $sigOk = (-not $cfg.ssh_sign_key) -or ((Test-Path -LiteralPath "$snapFile.sig" -PathType Leaf) -and $apprCode -eq 0)
-    $errText = ($apprOut -join "`n").Trim()
+    $errText = (($apprOut | ForEach-Object { $_.ToString() }) -join "`n").Trim()
 
     if ($allCurrent) {
         if (-not $cfg.owner -and $effOwner) { Save-UiConfigFields @{ owner = $effOwner } | Out-Null }

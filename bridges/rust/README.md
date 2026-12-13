@@ -58,12 +58,14 @@ Or run directly through `drift run`:
 DRIFT_STRICT_WHEN=1 drift run --gate -- cargo test -- --test-threads=4
 ```
 
+For multi-crate workspaces, the [Rust incremental selection and gate recipe](https://github.com/rad-ox/drift/blob/main/docs/workflows/incremental-and-waves.md#rust-multi-crate-workspace-incremental-selection--gate) pairs base and candidate Cargo graphs with Pro `drift select`. Free `drift run --gate -- cargo test --workspace -- --include-ignored` runs and gates the full workspace on its own.
+
 ## Documentation
 
 - [DRIFT Repository](https://github.com/rad-ox/drift)
 - [Polyglot Bridges & Observation Protocol](https://github.com/rad-ox/drift/blob/main/docs/bridges.md)
-- [DRIFT Guide](https://github.com/rad-ox/drift/blob/main/GUIDE.md)
-- [Installation Guide](https://github.com/rad-ox/drift/blob/main/INSTALL.md)
+- [DRIFT Guide](https://github.com/rad-ox/drift/blob/main/docs/GUIDE.md)
+- [Installation Guide](https://github.com/rad-ox/drift/blob/main/docs/INSTALL.md)
 
 ## License
 

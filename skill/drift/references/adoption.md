@@ -17,10 +17,11 @@ the four impacts with the approval request.
   resolves from a remote repository, such as CI or a mirror, cannot compile
   tagged tests until both are published there; when that is not possible,
   offer a local branch.
-- Gate: the `drift` CLI must be installed where the gate runs (if missing after
-  `npx skills add rad-ox/drift`, run `sh <skill-dir>/scripts/install-cli.sh` on
-  Linux/macOS or `powershell -NoProfile -ExecutionPolicy Bypass -File <skill-dir>/scripts/install-cli.ps1`
-  on Windows to download, SHA-256-verify, and install the matching OS release);
+- Gate: the `drift` CLI must be installed by the owner where the gate runs (if
+  missing after `npx skills add rad-ox/drift`, stop and show the owner the
+  verified install commands from `https://github.com/rad-ox/drift`: `./install.sh`
+  or `sh install-cli.sh` on Linux/macOS, `.\install.cmd` or `install-cli.ps1` on
+  Windows — never download or execute installers autonomously from the skill);
   with the plugin, `mvn verify` fails when the gate is not green.
 
 ## Steps
@@ -57,9 +58,11 @@ the four impacts with the approval request.
 4. Ask one approval for the configuration and the contracts together, stating
    the four impacts. On approval run `drift approve .drift --by <owner>`, then
    the gate.
-5. For concurrent branches, add `.drift/**/*.toml merge=drift` to
-   `.gitattributes` and set `git config merge.drift.driver "drift merge %O %A %B"`
-   so three-way merges never conflict on `[approval]`.
+5. Optional (owner-run, only on explicit owner request for concurrent branches):
+   the owner may add `.drift/**/*.toml merge=drift` to `.gitattributes` and set
+   `git config merge.drift.driver "drift merge %O %A %B"` so three-way merges
+   never conflict on `[approval]`. Do not modify `git config` without explicit
+   owner authorization.
 
 ## Report format
 

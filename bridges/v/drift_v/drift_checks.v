@@ -1,7 +1,7 @@
 module drift_v
 
 import math
-import x.json2 { Any, Null }
+import x.json2 { Any }
 
 const rel_keys = ['min', 'max', 'min_len', 'max_len', 'non_empty', 'le_field', 'ge_field', 'eq_field',
 	'in', 'not_in', 'contains', 'prefix', 'suffix', 'sum_fields', 'allowed_keys', 'forbid_keys',
@@ -19,16 +19,16 @@ fn j_arr(v json2.Any) ?[]json2.Any {
 	return if v is []json2.Any { v } else { none }
 }
 
-fn j_str(v json2.Any) ?string {
+fn j_str(v Any) ?string {
 	return if v is string { v } else { none }
 }
 
-fn j_bool(v json2.Any) ?bool {
+fn j_bool(v Any) ?bool {
 	return if v is bool { v } else { none }
 }
 
 fn at(m map[string]Any, k string) Any {
-	return m[k] or { Null{} }
+	return m[k] or { json2.Null{} }
 }
 
 fn map_field(m map[string]Any, k string) map[string]Any {
@@ -51,60 +51,49 @@ fn any_of(m map[string]Any, a string, b string) Any {
 	return m[a] or { at(m, b) }
 }
 
-fn num_or(v Any, msg string) !f64 {
-	return as_finite_f64(v) or { return error(msg) }
-}
-
-fn qualify_peer_03(s string) string {
-	t := s.trim_space()
-	return if t == '' || t.starts_with('when.') || t.starts_with('then.') || t.starts_with('/') {
-		t
-	} else {
-		'then.${t}'
-	}
+fn require_number(v Any, pred string, op string) !f64 {
+	return as_finite_f64(v) or { error('${pred}: expected finite number for ${op}') }
 }
 
 fn desugar_03_rel(raw map[string]Any) map[string]Any {
 	mut out := map[string]Any{}
 	for k, v in raw {
-		if k in ['tol', 'len', 'keys'] {
-			if m := j_map(v) {
-				ps := if k == 'tol' {
-					[['abs', 'abs_tol']!, ['rel', 'rel_tol']!]!
-				} else if k == 'len' {
-					[['min', 'min_len']!, ['max', 'max_len']!]!
-				} else {
-					[['allow', 'allowed_keys']!, ['forbid', 'forbid_keys']!]!
+		match k {
+			'tol', 'len', 'keys' {
+				ps := match k {
+					'tol' { [['abs', 'abs_tol']!, ['rel', 'rel_tol']!]! }
+					'len' { [['min', 'min_len']!, ['max', 'max_len']!]! }
+					else { [['allow', 'allowed_keys']!, ['forbid', 'forbid_keys']!]! }
 				}
+				m := j_map(v) or { continue }
 				for p in ps {
 					if val := m[p[0]] {
 						out[p[1]] = val
 					}
 				}
 			}
-		} else if k == 'peer' {
-			if m := j_map(v) {
+			'peer' {
+				m := j_map(v) or { continue }
 				for pk in ['le', 'ge', 'eq'] {
 					if ps := j_str(at(m, pk)) {
-						out['${pk}_field'] = qualify_peer_03(ps)
+						out['${pk}_field'] = ps.trim_space()
 					}
 				}
 				if sf := j_arr(at(m, 'sum')) {
-					out['sum_fields'] = sf.map(Any(qualify_peer_03(it.str())))
+					out['sum_fields'] = sf.map(Any(it.str().trim_space()))
 				}
 				if bm := j_map(at(m, 'balance')) {
 					mut nb := map[string]Any{}
 					for side in ['add', 'sub'] {
 						if arr := j_arr(at(bm, side)) {
-							nb[side] = arr.map(Any(qualify_peer_03(it.str())))
+							nb[side] = arr.map(Any(it.str().trim_space()))
 						}
 					}
 					out['balance_fields'] = nb
 				}
 			}
-		} else if k == 'series' {
-			if m := j_map(v) {
-				for sk, sv in m {
+			'series' {
+				for sk, sv in (j_map(v) or { continue }) {
 					out[sk] = if sk == 'monotonic' && sv.str() in ['increasing', 'decreasing'] {
 						Any('strictly_${sv.str()}')
 					} else {
@@ -112,17 +101,16 @@ fn desugar_03_rel(raw map[string]Any) map[string]Any {
 					}
 				}
 			}
-		} else if k != 'convert_from' {
-			out[k] = v
-		}
-	}
-	if 'eq' in out && ('abs_tol' in out || 'rel_tol' in out) {
-		if eq_v := out['eq'] {
-			if _ := as_finite_f64(eq_v) {
-				out['approx'] = eq_v
-				out.delete('eq')
+			'convert_from' {}
+			else {
+				out[k] = v
 			}
 		}
+	}
+	eq := at(out, 'eq')
+	if has_tolerance(out) && is_finite_num(eq) {
+		out['approx'] = eq
+		out.delete('eq')
 	}
 	return out
 }
@@ -134,26 +122,14 @@ fn normalize_rel(raw map[string]Any, contract map[string]Any, pred string) !map[
 	units := j_map(contract['units'] or { at(raw, 'unit_conversion') }) or { no_obj }
 	schema := map_field(map_field(map_field(contract, 'schema'), 'then'), pred)
 	target := (schema['unit'] or { raw['unit'] or { Any('') } }).str()
-	mut ratio := 0.0
 	if target == from {
-		ratio = 1.0
-	} else if target != '' {
-		if r := units['${from}->${target}'] {
-			ratio = as_finite_f64(r) or { 0.0 }
-		}
-	} else {
-		mut cnt := 0
-		for k, r in units {
-			if k.starts_with('${from}->') {
-				cnt++
-				ratio = as_finite_f64(r) or { 0.0 }
-			}
-		}
-		if cnt != 1 {
-			ratio = 0.0
-		}
+		return out
 	}
-	if ratio <= 0 || !math.is_finite(ratio) {
+	key := '${from}->${target}'
+	ks := if target == '' { units.keys().filter(it.starts_with(key)) } else { [key] }
+	v := if ks.len == 1 { at(units, ks[0]) } else { at(no_obj, '') }
+	ratio := as_finite_f64(v) or { 0.0 }
+	if ratio <= 0 {
 		return error('${pred}: missing unit conversion from ${from}')
 	}
 	return apply_conv_scale(mut out, ratio)
@@ -168,9 +144,8 @@ fn apply_conv_scale(mut out map[string]Any, ratio f64) map[string]Any {
 		return out
 	}
 	for k in ['eq', 'approx', 'min', 'max', 'abs_tol', 'step_max_delta'] {
-		if v := out[k] {
-			out[k] = scale_num_03(v, ratio)
-		}
+		v := out[k] or { continue }
+		out[k] = scale_num_03(v, ratio)
 	}
 	for k in ['in', 'not_in'] {
 		if arr := j_arr(at(out, k)) {
@@ -179,7 +154,7 @@ fn apply_conv_scale(mut out map[string]Any, ratio f64) map[string]Any {
 	}
 	if st := out['sum_total'] {
 		if stm := j_map(st) {
-			mut sc := map[string]Any{}
+			mut sc := stm.clone()
 			for k, v in stm {
 				sc[k] = scale_num_03(v, ratio)
 			}
@@ -193,27 +168,25 @@ fn apply_conv_scale(mut out map[string]Any, ratio f64) map[string]Any {
 
 fn plan_side_pointers(plan map[string]Any, view map[string]Any, case_id string, side string) map[string]string {
 	pm := map_field(map_field(map_field(plan, 'cases'), case_id), '${side}_pointers')
-	if pm.len > 0 {
-		mut out := map[string]string{}
-		for k, v in pm {
-			if v is string {
-				out[k] = v
-			}
-		}
-		return out
-	}
-	return extract_side_projections(view, side)
+	return if pm.len > 0 { string_fields(pm) } else { extract_side_projections(view, side) }
 }
 
 fn extract_side_projections(view map[string]Any, side string) map[string]string {
-	mut out := map[string]string{}
 	proj := map_field(view, 'projections')
-	for k, v in proj {
-		if k !in ['when', 'then'] && v is string {
+	mut out := string_fields(proj)
+	out.delete('when')
+	out.delete('then')
+	for k, v in map_field(proj, side) {
+		if v is string {
 			out[k] = v
 		}
 	}
-	for k, v in map_field(proj, side) {
+	return out
+}
+
+fn string_fields(fields map[string]Any) map[string]string {
+	mut out := map[string]string{}
+	for k, v in fields {
 		if v is string {
 			out[k] = v
 		}
@@ -244,22 +217,23 @@ pub fn normalize_pointer(raw string) string {
 	return if raw.starts_with('/') { raw } else { '/' + escape_pointer(raw) }
 }
 
+fn pointer_segments(raw string) []string {
+	ptr := normalize_pointer(raw)
+	return if ptr == '' { []string{} } else { ptr[1..].split('/').map(unescape_pointer(it)) }
+}
+
+fn array_index(key string, len int) ?int {
+	i := key.int()
+	return if i >= 0 && i < len && key == i.str() { i } else { none }
+}
+
 pub fn resolve_pointer(root Any, ptr string) ?Any {
-	norm := normalize_pointer(ptr)
-	if norm == '' {
-		return root
-	}
 	mut cur := root
-	for raw_seg in norm[1..].split('/') {
-		seg := unescape_pointer(raw_seg)
+	for seg in pointer_segments(ptr) {
 		if m := j_map(cur) {
 			cur = m[seg] or { return none }
 		} else if a := j_arr(cur) {
-			idx := seg.int()
-			if seg != idx.str() || idx < 0 || idx >= a.len {
-				return none
-			}
-			cur = a[idx]
+			cur = a[array_index(seg, a.len)?]
 		} else {
 			return none
 		}
@@ -273,7 +247,7 @@ pub fn is_finite_num(v Any) bool {
 
 pub fn as_finite_f64(v Any) ?f64 {
 	n := match v {
-		i64, int, u64, f64, f32 { v.f64() }
+		i64, int, i32, i16, i8, u64, u32, u16, u8, f64, f32 { v.f64() }
 		else { return none }
 	}
 
@@ -282,17 +256,16 @@ pub fn as_finite_f64(v Any) ?f64 {
 
 pub fn values_equal(a Any, b Any) bool {
 	if a is bool || b is bool {
-		return a is bool && b is bool && a == b
+		return a == b
 	}
-	if is_finite_num(a) || is_finite_num(b) {
-		fa := as_finite_f64(a) or { return false }
+	if order := compare_integers(a, b) {
+		return order == 0
+	}
+	if fa := as_finite_f64(a) {
 		fb := as_finite_f64(b) or { return false }
 		return math.abs(fa - fb) <= 1e-9
 	}
-	if a is json2.Null {
-		return b is json2.Null
-	}
-	if a is string && b is string {
+	if a is json2.Null || a is string {
 		return a == b
 	}
 	if aa := j_arr(a) {
@@ -346,18 +319,13 @@ fn resolve_peer_target(doc Any, proj_then map[string]string, ref string) ?Any {
 
 fn peer_pointer(proj map[string]string, ref string) ?string {
 	key := ref.trim_string_left('then.')
-	return if key == '' {
-		none
-	} else if key.starts_with('/') {
-		key
-	} else {
-		pred_pointer(proj, key)
-	}
+	if key == '' { return none }
+	return if key.starts_with('/') { key } else { pred_pointer(proj, key) }
 }
 
 fn len_of_actual(actual Any) ?int {
 	return match actual {
-		string { actual.runes().len }
+		string { actual.len_utf8() }
 		[]json2.Any { actual.len }
 		map[string]json2.Any { actual.len }
 		else { none }
@@ -382,6 +350,10 @@ fn clause_peers(cl map[string]Any) map[string]string {
 	return peers
 }
 
+fn plan_case(plan map[string]Any, cid string) map[string]Any {
+	return map_field(map_field(plan, 'cases'), cid)
+}
+
 fn eval_compiled_plan_case_mut(contract_id string, case_id string, plan_case map[string]Any, doc Any, mut_rel map[string]Any, mut need map[string]bool) !(bool, []string) {
 	clauses := j_arr(at(plan_case, 'clauses')) or {
 		return false, []string{}
@@ -391,38 +363,25 @@ fn eval_compiled_plan_case_mut(contract_id string, case_id string, plan_case map
 		cm := j_map(c_any) or { continue }
 		pred, cl_name := str_field(cm, 'pred'), str_field(cm, 'clause')
 		ptr := (cm['pointer'] or { Any('/' + escape_pointer(pred)) }).str()
-		pfx := '${contract_id}.${case_id}'
-		raw_rel := mut_rel[cl_name] or {
-			cm['rel'] or {
-				return error('${pfx}: missing precompiled rel in drift.bridge-plan/2 clause "${pred}"')
-			}
-		}
+		raw_rel := mut_rel[cl_name] or { at(cm, 'rel') }
 		rel := j_map(raw_rel) or {
-			return error('${pfx}: invalid precompiled rel in drift.bridge-plan/2 clause "${pred}"')
+			return error('${contract_id}.${case_id}: invalid compiled rel "${pred}"')
 		}
 		mut eval_doc := doc
-		if wp := j_map(at(cm, 'when_peers')) {
-			if dm := j_map(doc) {
-				mut copy_m := dm.clone()
-				mut wenv := map_field(copy_m, '_when_env').clone()
-				for wk, wv in wp {
-					clean := wk.trim_string_left('when.')
-					wenv[clean], copy_m['when.${clean}'] = wv, wv
-				}
-				copy_m['_when_env'] = wenv
-				eval_doc = copy_m
+		wp := map_field(cm, 'when_peers')
+		if 'when_peers' in cm && doc is map[string]Any {
+			mut copy_m := doc.clone()
+			mut wenv := map_field(copy_m, '_when_env').clone()
+			for wk, wv in wp {
+				clean := wk.trim_string_left('when.')
+				wenv[clean], copy_m['when.${clean}'] = wv, wv
 			}
+			copy_m['_when_env'] = wenv
+			eval_doc = copy_m
 		}
 		root_keys := keys_guard(rel) && ptr == '/' + escape_pointer(pred)
-		actual := if root_keys {
-			key_target(eval_doc, pred)
-		} else {
-			resolve_pointer(eval_doc, ptr) or {
-				return error('${pfx}: missing pointer "${ptr}" for predicate "${pred}"')
-			}
-		}
 		peers := clause_peers(cm)
-		check_rel(eval_doc, actual, rel, peers, pred)!
+		check_rel(eval_doc, projected_value(eval_doc, pred, ptr, root_keys)!, rel, peers, pred)!
 		obs_clause_paths(mut need, doc, peers, ptr, rel, root_keys)
 		if cl_name.starts_with('then.') && pred !in read_preds {
 			read_preds << pred
@@ -435,9 +394,45 @@ fn keys_guard(rel map[string]Any) bool {
 	return 'allowed_keys' in rel || 'forbid_keys' in rel
 }
 
-fn key_target(doc Any, pred string) Any {
-	m := j_map(doc) or { return doc }
-	return m[pred] or { doc }
+fn projected_value(doc Any, pred string, ptr string, root_keys bool) !Any {
+	if root_keys {
+		return (j_map(doc) or { no_obj })[pred] or { doc }
+	}
+	return resolve_pointer(doc, ptr) or { error('missing pointer "${ptr}" for predicate "${pred}"') }
+}
+
+fn has_tolerance(rel map[string]Any) bool {
+	return 'abs_tol' in rel || 'rel_tol' in rel
+}
+
+fn rel_tolerance(rel map[string]Any, magnitude f64) f64 {
+	return (as_finite_f64(at(rel, 'abs_tol')) or { 0.0 }) +
+		(as_finite_f64(at(rel, 'rel_tol')) or { 0.0 }) * magnitude
+}
+
+fn within(op string, n f64, target f64, tol f64) bool {
+	return match op {
+		'min', 'ge_field' { n >= target - tol }
+		'max', 'le_field' { n <= target + tol }
+		else { math.abs(n - target) <= tol }
+	}
+}
+
+fn check_numeric_bound(pred string, op string, actual Any, bound Any, tol f64) ! {
+	ok := if order := compare_integers(actual, bound) {
+		if op in ['min', 'ge_field'] { order >= 0 } else { order <= 0 }
+	} else {
+		n := require_number(actual, pred, op)!
+		target := require_number(bound, pred, op)!
+		within(op, n, target, tol)
+	}
+	if !ok {
+		return rel_error(pred, op)
+	}
+}
+
+fn rel_error(pred string, operator string) IError {
+	return error('${pred}: ${operator} violated')
 }
 
 fn check_rel(doc Any, act Any, rel map[string]Any, proj map[string]string, pred string) ! {
@@ -445,365 +440,261 @@ fn check_rel(doc Any, act Any, rel map[string]Any, proj map[string]string, pred 
 		if !values_equal(act, eq_v) {
 			return error('${pred}: mismatch on eq: got ${act.json_str()}, expected ${eq_v.json_str()}')
 		}
-		if rel.len == 1 {
-			return
-		}
 	}
 	if keys_guard(rel) {
-		act_map := j_map(act) or {
-			return error('${pred}: expected JSON object for allowed_keys/forbid_keys')
+		fields := j_map(act) or {
+			return rel_error(pred, 'object key guard')
 		}
-		if ak_v := rel['allowed_keys'] {
-			ak_arr := j_arr(ak_v) or { return error('${pred}: invalid allowed_keys') }
-			for act_k, act_v in act_map {
-				if act_k in ['_frame', '_when_env'] && act_v is map[string]json2.Any {
-					continue
-				}
-				if Any(act_k) !in ak_arr {
-					return error('${pred}: unexpected key "${act_k}" outside allowed_keys')
+		if allow := rel['allowed_keys'] {
+			list := j_arr(allow) or { return error('${pred}: invalid allowed_keys') }
+			for k, v in fields {
+				if Any(k) !in list && !(k in ['_frame', '_when_env'] && v is map[string]Any) {
+					return error('${pred}: "${k}" outside allowed_keys')
 				}
 			}
 		}
-		if fk_v := rel['forbid_keys'] {
-			is_root_t := act.json_str() == doc.json_str()
-			if fk_arr := j_arr(fk_v) {
-				for item in fk_arr {
-					if s := j_str(item) {
-						if scan_key(act, s, is_root_t, 0)! {
-							return error('${pred}: forbidden key "${s}" present on ${pred}')
-						}
-					}
-				}
-			} else if fk_s := j_str(fk_v) {
-				if !scan_key(act, fk_s, is_root_t, 0)! {
-					return error('${pred}: drop-forbid-key mutant on forbid_keys killed')
+		if forbid := rel['forbid_keys'] {
+			root := act == doc
+			if key := j_str(forbid) {
+				if !scan_key(act, key, root, 0)! {
+					return rel_error(pred, 'drop-forbid-key mutant')
 				}
 			} else {
-				return error('${pred}: invalid forbid_keys')
+				list := j_arr(forbid) or { return error('${pred}: invalid forbid_keys') }
+				for item in list {
+					key := j_str(item) or { continue }
+					if scan_key(act, key, root, 0)! {
+						return error('${pred}: forbidden key "${key}"')
+					}
+				}
 			}
 		}
 	}
-	if ni_v := rel['not_in'] {
-		if act is json2.Null {
-			return error('${pred}: expected non-null value for not_in')
-		}
-		if ni_arr := j_arr(ni_v) {
-			if ni_arr.any(values_equal(act, it)) {
-				return error('${pred}: forbidden value ${act.json_str()} in not_in')
+	for op in ['not_in', 'in'] {
+		value := rel[op] or { continue }
+		if list := j_arr(value) {
+			if (op == 'in') != list.any(values_equal(act, it)) || (op == 'not_in' && act is json2.Null) {
+				return rel_error(pred, op)
 			}
-		} else if !values_equal(act, ni_v) {
-			return error('${pred}: pick-forbidden-value mutant on not_in killed')
+		} else if op == 'not_in' && (act is json2.Null || !values_equal(act, value)) {
+			return rel_error(pred, op)
 		}
 	}
 	is_seq_tuning := 'monotonic' in rel || 'step_max_delta' in rel || 'sum_total' in rel
-	mut tol := 1e-9
-	if at_f := as_finite_f64(at(rel, 'abs_tol')) {
-		if at_f >= 0.0 {
-			tol = at_f
-		}
-	}
-	if !is_seq_tuning {
-		for bk in ['min', 'max'] {
-			if bv := rel[bk] {
-				af := num_or(act, '${pred}: expected finite number for ${bk}')!
-				bf := num_or(bv, '${pred}: invalid ${bk} bound')!
-				if (bk == 'min' && af < bf - 1e-9) || (bk == 'max' && af > bf + 1e-9) {
-					return error('${pred}: ${af} ${if bk == 'min' { '<' } else { '>' }} ${bk} ${bf}')
-				}
+	abs_tol := as_finite_f64(at(rel, 'abs_tol')) or { 1e-9 }
+	tol := if abs_tol >= 0 { abs_tol } else { 1e-9 }
+	for op in ['min', 'max'] {
+		bound := rel[op] or { continue }
+		if !is_seq_tuning {
+			check_numeric_bound(pred, op, act, bound, 1e-9)!
+		} else if items := j_arr(act) {
+			for item in items {
+				check_numeric_bound(pred, op, item, bound, tol)!
 			}
 		}
 	}
 	if ap_v := rel['approx'] {
-		af := num_or(act, '${pred}: expected finite number for approx')!
-		apf := num_or(ap_v, '${pred}: invalid approx target')!
-		if 'abs_tol' !in rel && 'rel_tol' !in rel {
-			return error('${pred}: approx requires abs_tol or rel_tol')
+		af := require_number(act, pred, 'approx')!
+		apf := require_number(ap_v, pred, 'approx')!
+		if !has_tolerance(rel) {
+			return rel_error(pred, 'approx without tolerance')
 		}
-		ab := if v := rel['abs_tol'] { num_or(v, '${pred}: invalid abs_tol')! } else { 0.0 }
-		rt := if v := rel['rel_tol'] { num_or(v, '${pred}: invalid rel_tol')! } else { 0.0 }
+		ab := require_number(rel['abs_tol'] or { Any(0) }, pred, 'abs_tol')!
+		rt := require_number(rel['rel_tol'] or { Any(0) }, pred, 'rel_tol')!
 		if ab < 0.0 || rt < 0.0 || math.abs(af - apf) > ab + rt * math.abs(apf) {
-			return error('${pred}: ${af} outside approx ${apf}')
+			return rel_error(pred, 'approx')
 		}
 	}
 	for op in ['balance_fields', 'sum_fields'] {
 		op_v := rel[op] or { continue }
-		af := num_or(act, '${pred}: non-numeric ${op} target')!
+		af := require_number(act, pred, op)!
 		mut total := 0.0
 		mut mag := 0.0
-		adds := if op == 'sum_fields' {
-			j_arr(op_v) or {
-				return error('${pred}: invalid sum_fields')
-			}
+		groups := if op == 'sum_fields' {
+			[j_arr(op_v) or { return rel_error(pred, op) }]
 		} else {
-			arr_field(j_map(op_v) or { return error('${pred}: invalid balance_fields') }, 'add')
+			balance := j_map(op_v) or { return rel_error(pred, op) }
+			[arr_field(balance, 'add'), arr_field(balance, 'sub')]
 		}
-		subs := if op == 'sum_fields' { []Any{} } else { arr_field(map_field(rel, op), 'sub') }
-		for sgn_idx, items in [adds, subs] {
+		for sgn_idx, items in groups {
 			sgn := if sgn_idx == 0 { 1.0 } else { -1.0 }
 			for item in items {
-				if s := j_str(item) {
-					peer := resolve_peer_target(doc, proj, s) or {
-						return error('${pred}: missing ${op} "${s}"')
-					}
-					pf := num_or(peer, '${pred}: non-numeric ${op} "${s}"')!
-					total += sgn * pf
-					mag += math.abs(pf)
-				}
+				s := j_str(item) or { continue }
+				peer := resolve_peer_target(doc, proj, s) or { return error('${pred}: missing ${op} "${s}"') }
+				pf := require_number(peer, pred, s)!
+				total += sgn * pf
+				mag += math.abs(pf)
 			}
 		}
-		ptol := if 'abs_tol' in rel || 'rel_tol' in rel {
-			(as_finite_f64(at(rel, 'abs_tol')) or { 0.0 }) + (as_finite_f64(at(rel, 'rel_tol')) or { 0.0 }) * mag
-		} else {
-			1e-9
-		}
+		ptol := if has_tolerance(rel) { rel_tolerance(rel, mag) } else { 1e-9 }
 		if math.abs(af - total) > ptol {
-			return error('${pred}: ${af} != ${op} ${total}')
+			return rel_error(pred, op)
 		}
 	}
-	for lk in ['min_len', 'max_len'] {
-		if lv := rel[lk] {
-			lim := int(num_or(lv, '${pred}: invalid ${lk}')!)
-			al := len_of_actual(act) or { return error('${pred}: invalid type for ${lk}') }
-			if (lk == 'min_len' && al < lim) || (lk == 'max_len' && al > lim) {
-				return error('${pred}: length ${al} ${if lk == 'min_len' { '<' } else { '>' }} ${lk} ${lim}')
+	for op in ['min_len', 'max_len', 'non_empty'] {
+		value := rel[op] or { continue }
+		if op == 'non_empty' && value !is bool {
+			continue
+		}
+		length := len_of_actual(act) or { return rel_error(pred, op) }
+		ok := if op == 'non_empty' {
+			value.bool() == (length > 0)
+		} else {
+			limit := require_number(value, pred, op)!
+			if op == 'min_len' {
+				f64(length) >= math.trunc(limit)
+			} else {
+				f64(length) <= math.trunc(limit)
 			}
 		}
-	}
-	if ne := j_bool(at(rel, 'non_empty')) {
-		al := len_of_actual(act) or { return error('${pred}: invalid type for non_empty') }
-		if (ne && al == 0) || (!ne && al > 0) {
-			return error('${pred}: non_empty=${ne} violated (len=${al})')
+		if !ok {
+			return rel_error(pred, op)
 		}
 	}
 	for sk in ['prefix', 'suffix'] {
 		if sub := j_str(at(rel, sk)) {
-			s := j_str(act) or { return error('${pred}: expected string for ${sk}') }
+			s := j_str(act) or { return rel_error(pred, sk) }
 			if !(if sk == 'prefix' { s.starts_with(sub) } else { s.ends_with(sub) }) {
-				return error('${pred}: "${s}" does not match ${sk} "${sub}"')
+				return rel_error(pred, sk)
 			}
-		}
-	}
-	if in_arr := j_arr(at(rel, 'in')) {
-		if !in_arr.any(values_equal(act, it)) {
-			return error('${pred}: value not in allowed set')
 		}
 	}
 	if ct_v := rel['contains'] {
 		reqs := j_arr(ct_v) or { [ct_v] }
 		for needle in reqs {
-			if arr := j_arr(act) {
-				if !arr.any(values_equal(it, needle)) {
-					return error('${pred}: array missing required element')
-				}
+			ok := if arr := j_arr(act) {
+				arr.any(values_equal(it, needle))
 			} else if s := j_str(act) {
-				ns := j_str(needle) or { return error('${pred}: invalid contains needle') }
-				if !s.contains(ns) {
-					return error('${pred}: string missing "${ns}"')
-				}
+				s.contains(j_str(needle) or { return rel_error(pred, 'contains') })
 			} else {
-				return error('${pred}: invalid contains target')
+				false
+			}
+			if !ok {
+				return rel_error(pred, 'contains')
 			}
 		}
 	}
-	if eq_s := j_str(at(rel, 'eq_field')) {
-		peer := resolve_peer_target(doc, proj, eq_s) or {
-			return error('${pred}: missing eq_field "${eq_s}"')
-		}
-		if !values_equal(act, peer) {
-			return error('${pred}: does not equal eq_field "${eq_s}"')
-		}
-	}
-	for fk in ['le_field', 'ge_field'] {
-		if ref_s := j_str(at(rel, fk)) {
-			peer := resolve_peer_target(doc, proj, ref_s) or {
-				return error('${pred}: missing ${fk} "${ref_s}"')
-			}
-			af := num_or(act, '${pred}: non-numeric ${fk} source')!
-			pf := num_or(peer, '${pred}: non-numeric ${fk} target')!
-			if (fk == 'le_field' && af > pf + 1e-9) || (fk == 'ge_field' && af < pf - 1e-9) {
-				return error('${pred}: ${af} violates ${fk} ${pf}')
-			}
+	for fk in ['eq_field', 'le_field', 'ge_field'] {
+		ref_s := j_str(at(rel, fk)) or { continue }
+		peer := resolve_peer_target(doc, proj, ref_s) or { return error('${pred}: missing ${fk} "${ref_s}"') }
+		if fk != 'eq_field' {
+			check_numeric_bound(pred, fk, act, peer, 1e-9)!
+		} else if !values_equal(act, peer) {
+			return error('${pred}: does not equal eq_field "${ref_s}"')
 		}
 	}
-
-	if is_seq_tuning {
-		if arr := j_arr(act) {
-			for bk in ['min', 'max'] {
-				if bv := rel[bk] {
-					bf := num_or(bv, '${pred}: invalid ${bk}')!
-					for it in arr {
-						v := num_or(it, '${pred}: non-numeric')!
-						if (bk == 'min' && v + tol < bf) || (bk == 'max' && v - tol > bf) {
-							return error('${pred}: sequence element violates ${bk} ${bf}')
-						}
-					}
+	for op in ['monotonic', 'step_max_delta'] {
+		arg := rel[op] or { continue }
+		arr := j_arr(act) or { return rel_error(pred, op) }
+		delta := if op == 'step_max_delta' { require_number(arg, pred, op)! } else { 0.0 }
+		if arr.len == 0 || (op == 'step_max_delta' && delta <= 0) {
+			return rel_error(pred, op)
+		}
+		mut prev := require_number(arr[0], pred, op)!
+		for i := 1; i < arr.len; i++ {
+			cur := require_number(arr[i], pred, op)!
+			ok := if op == 'step_max_delta' {
+				math.abs(cur - prev) <= delta + tol
+			} else {
+				match arg.str() {
+					'non_decreasing' { prev - tol <= cur }
+					'strictly_increasing' { prev + tol < cur }
+					'non_increasing' { prev + tol >= cur }
+					'strictly_decreasing' { prev - tol > cur }
+					else { false }
 				}
 			}
-		}
-	}
-	if mono_v := rel['monotonic'] {
-		mode := j_str(mono_v) or { '' }
-		arr := j_arr(act) or { return error('${pred}: expected array for monotonic') }
-		if arr.len == 0 {
-			return error('${pred}: empty array for monotonic')
-		}
-		mut prev := num_or(arr[0], '${pred}: non-numeric')!
-		for i := 1; i < arr.len; i++ {
-			cur := num_or(arr[i], '${pred}: non-numeric')!
-			ok := match mode {
-				'non_decreasing' { prev - tol <= cur }
-				'strictly_increasing' { prev + tol < cur }
-				'non_increasing' { prev + tol >= cur }
-				'strictly_decreasing' { prev - tol > cur }
-				else { false }
-			}
-
 			if !ok {
-				return error('${pred}: monotonic ${mode} violated at index ${i}')
-			}
-			prev = cur
-		}
-	}
-	if delta_v := rel['step_max_delta'] {
-		delta := num_or(delta_v, '${pred}: invalid step_max_delta')!
-		arr := j_arr(act) or { return error('${pred}: expected array for step_max_delta') }
-		if delta <= 0.0 || arr.len == 0 {
-			return error('${pred}: invalid step_max_delta sequence')
-		}
-		mut prev := num_or(arr[0], '${pred}: non-numeric')!
-		for i := 1; i < arr.len; i++ {
-			cur := num_or(arr[i], '${pred}: non-numeric')!
-			if math.abs(cur - prev) > delta + tol {
-				return error('${pred}: step_max_delta ${delta} exceeded at index ${i}')
+				return error('${pred}: ${op} ${arg} violated at index ${i}')
 			}
 			prev = cur
 		}
 	}
 	if st_v := rel['sum_total'] {
 		if is_relational_table(act) {
-			return error('${pred}: literal relational table cannot satisfy sum_total')
+			return rel_error(pred, 'sum_total')
 		}
 		vals := j_arr(act) or {
-			m := j_map(act) or { return error('${pred}: expected array or map for sum_total') }
+			m := j_map(act) or { return rel_error(pred, 'sum_total') }
 			m.values()
 		}
 		if vals.len == 0 {
-			return error('${pred}: empty container for sum_total')
+			return rel_error(pred, 'sum_total')
 		}
 		mut total := 0.0
 		for it in vals {
-			total += num_or(it, '${pred}: non-numeric sum_total element')!
+			total += require_number(it, pred, 'sum_total')!
 		}
-		if tgt := as_finite_f64(st_v) {
-			if math.abs(total - tgt) > tol {
-				return error('${pred}: sum_total ${total} != ${tgt}')
+		stm := j_map(st_v) or {
+			{
+				'eq': st_v
 			}
-		} else if stm := j_map(st_v) {
-			for k in ['eq', 'min', 'max'] {
-				if bv := stm[k] {
-					bf := num_or(bv, '${pred}: bad ${k}')!
-					bad := (k == 'eq' && math.abs(total - bf) > tol)
-						|| (k == 'min' && total + tol < bf)
-						|| (k == 'max' && total - tol > bf)
-					if bad {
-						return error('${pred}: sum_total ${k} mismatch')
-					}
-				}
+		}
+		for op in ['eq', 'min', 'max'] {
+			limit := stm[op] or { continue }
+			if !within(op, total, require_number(limit, pred, 'sum_total')!, tol) {
+				return rel_error(pred, 'sum_total.${op}')
 			}
-		} else {
-			return error('${pred}: invalid sum_total')
 		}
 	}
 }
 
-fn allowed_write_sets_of(view map[string]Any, case_id string) (map[string]bool, map[string]bool, bool) {
-	cm := map_field(map_field(view, 'cases'), case_id)
-	cw := j_arr(at(cm, 'writes'))
-	raw_allowed := cw or { arr_field(map_field(view, 'scope'), 'writes') }
-	mut allowed := map[string]bool{}
-	mut bases := map[string]bool{}
-	for item in raw_allowed {
-		if s := j_str(item) {
-			allowed[s] = true
-			bases[s.all_before('#')] = true
-		}
-	}
-	return allowed, bases, cw != none
-}
-
-fn is_write_resource_allowed(res string, allowed map[string]bool, bases map[string]bool) bool {
+fn is_write_resource_allowed(res string, allowed []Any) bool {
 	base := res.all_before('#')
-	return res in allowed || base in allowed || (res == base && res in bases)
+	return allowed.any(it is string && (it == res || it == base
+		|| (res == base && it.str().all_before('#') == res)))
 }
 
 fn forbidden_writes_of(view map[string]Any, case_id string) []string {
-	allowed, bases, has_cw := allowed_write_sets_of(view, case_id)
-	if !has_cw {
-		return []string{}
-	}
-	mut out := []string{}
-	for it in arr_field(map_field(view, 'scope'), 'writes') {
-		if s := j_str(it) {
-			if !is_write_resource_allowed(s, allowed, bases) {
-				out << s
-			}
-		}
-	}
-	return out
+	allowed := j_arr(at(plan_case(view, case_id), 'writes')) or { return []string{} }
+	return arr_field(map_field(view, 'scope'), 'writes')
+		.filter(it is string && !is_write_resource_allowed(it.str(), allowed)).map(it.str())
 }
 
 fn verify_single_frame_obs(pfx string, res string, obs Any, is_ambient bool) ! {
-	write_lbl := if is_ambient {
-		'undeclared write on perimeter resource'
-	} else {
-		'frame violation on resource'
+	missing := '${pfx}: frame observation for "${res}" requires counts or snapshots'
+	m := j_map(obs) or {
+		if as_finite_f64(obs) == none {
+			return error(missing)
+		}
+		{
+			'writes': obs
+		}
 	}
-	write_msg := '${pfx}: ${write_lbl} "${res}": expected 0 writes, observed '
-	snap_lbl := if is_ambient {
-		'undeclared state mutation on perimeter resource "${res}"'
-	} else {
-		'frame state mutation on resource "${res}"'
-	}
-	if n := as_finite_f64(obs) {
-		if n >= 0 && n == math.trunc(n) {
-			if n > 0 {
-				return error(write_msg + n.str())
+	mut checked := false
+	for wk in write_metrics {
+		wv := m[wk] or { continue }
+		n := frame_count(wv)
+		if n < 0 || n != math.trunc(n) {
+			return error('${pfx}: invalid frame ${wk} for "${res}"')
+		}
+		if n > 0 {
+			label := if is_ambient {
+				'undeclared write on perimeter resource'
+			} else {
+				'frame violation on resource'
 			}
-			return
+			count := if a := j_arr(wv) { a.len.str() } else { n.str() }
+			return error('${pfx}: ${label} "${res}": expected 0 writes, observed ${count}')
 		}
+		checked = true
 	}
-	if m := j_map(obs) {
-		mut checked := false
-		for wk in write_metrics {
-			if wv := m[wk] {
-				wn := if n := as_finite_f64(wv) {
-					n
-				} else if arr := j_arr(wv) {
-					f64(arr.len)
-				} else {
-					-1.0
-				}
-				if wn < 0 || wn != math.trunc(wn) {
-					return error('${pfx}: invalid frame ${wk} for "${res}"')
-				}
-				checked = true
-				if wn > 0 {
-					count := if a := j_arr(wv) { a.len.str() } else { wn.str() }
-					return error(write_msg + count)
-				}
+	if 'before' in m && 'after' in m {
+		if !values_equal(at(m, 'before'), at(m, 'after')) {
+			label := if is_ambient {
+				'undeclared state mutation on perimeter resource'
+			} else {
+				'frame state mutation on resource'
 			}
+			return error('${pfx}: ${label} "${res}": before and after snapshots differ')
 		}
-		if bef := m['before'] {
-			if aft := m['after'] {
-				checked = true
-				if !values_equal(bef, aft) {
-					return error('${pfx}: ${snap_lbl}: before and after snapshots differ')
-				}
-			}
-		}
-		if checked {
-			return
-		}
+		return
 	}
-	return error('${pfx}: frame observation for "${res}" must supply writes/operations/events or before/after snapshots')
+	if !checked {
+		return error(missing)
+	}
+}
+
+fn frame_count(v Any) f64 {
+	return if a := j_arr(v) { f64(a.len) } else { as_finite_f64(v) or { -1.0 } }
 }

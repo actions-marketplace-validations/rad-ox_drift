@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="icon-title icon-desc">
+  <title id="icon-title">DRIFT — Simplified Icon</title>
+  <desc id="icon-desc">Double-nested rotated copper and mint diamond gate with a sealed central core.</desc>
+  <defs>
+    <linearGradient id="rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E8A76D"/>
+      <stop offset="100%" stop-color="#58DCC3"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#14181C" stroke="url(#rim)" stroke-width="2.5"/>
+  <g transform="rotate(45 32 32)" fill="none" stroke-linejoin="round">
+    <rect x="16" y="16" width="32" height="32" rx="3" fill="#182020" stroke="#E8A76D" stroke-width="3.6"/>
+    <rect x="22" y="22" width="20" height="20" rx="2" fill="#102926" stroke="#58DCC3" stroke-width="3.2"/>
+  </g>
+  <circle cx="32" cy="32" r="4.8" fill="#74FFE4">
+    <animate attributeName="r" values="4.3;5.5;4.3" dur="3.2s" repeatCount="indefinite"/>
+  </circle>
+</svg>

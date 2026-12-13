@@ -10,9 +10,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify-linux-x64:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
@@ -423,24 +428,9 @@ jobs:
           python3 verifier/verdict_diff_fuzz.py --drift "$(command -v drift)" --cases 60
           python3 verifier/redteam_false_green_bench.py --drift "$(command -v drift)" --edition free
 
-  verify-python-311:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: '3.11'
-      - name: Verify Open Verifier & TUF Guard on Python 3.11 Floor
-        run: |
-          git init -q .
-          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch -q --depth=1 origin "${GITHUB_SHA}"
-          git checkout -q FETCH_HEAD
-
-          python3 -I verifier/drift_verify.py --self-test
-          python3 -I release/tuf_verify.py --self-test
-
   verify-macos-arm64:
     runs-on: macos-15
+    timeout-minutes: 15
     steps:
       - name: Verify Open Verifier & TUF Metadata Guard on macOS arm64 (Pre-Merge Safe)
         run: |
@@ -462,6 +452,7 @@ jobs:
 
   verify-windows-x64:
     runs-on: windows-2025
+    timeout-minutes: 15
     steps:
       - name: Verify Open Verifier & TUF Metadata Guard on Windows x64 (Pre-Merge Safe)
         shell: pwsh

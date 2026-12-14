@@ -32,8 +32,7 @@ DRIFT is distributed under a dual-surface license model:
 All Open Integration Surface files listed above are governed by the standard
 SPDX **MIT License** in [`LICENSE`](LICENSE) (`Copyright (c) 2026 Lukasz Radkiewicz (rad-ox)`).
 
-The Free agent skills live in `skill/drift/`, `skill/drift-review/`,
-`skills/drift/`, and `skills/drift-review/`.
+The Free agent skills live in `skills/drift/` and `skills/drift-review/`.
 
 ---
 

@@ -5,7 +5,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.github.rad-ox</groupId>
   <artifactId>drift-junit</artifactId>
-  <version>0.15.0</version>
+  <version>0.16.2</version>
   <name>DRIFT JUnit Platform bridge</name>
   <description>The JUnit Platform bridge of DRIFT: tagged tests read their expected values from the contract and write proof events.</description>
   <url>https://github.com/rad-ox/drift</url>

@@ -43,7 +43,7 @@ When an agent breaks `GET /items/1` and "fixes" CI by weakening or deleting the 
 |---|---|---|
 | **Drops `name` assertion** | **PASS (False Green)** — status `200` passes; runner exits `0`. | **FAIL** — incomplete checks stay `bound`, never `verified`. |
 | **Edits `then.status = 500`** | **PASS (False Green)** — test reads `500` and passes. | **FAIL ([`DR-E601`](docs/errors.md#dr-e601))** — contract digest changes; stale owner seal blocks the gate. |
-| **Deletes the failing test** | **PASS (False Green)** — remaining tests pass. | **FAIL (`gone: 1`)** — inventory discards orphaned events and blocks unproved cases. |
+| **Deletes the failing test** | **PASS (False Green)** — remaining tests pass. | **FAIL (`gone: 1`)** — inventory discards orphaned events and blocks unproved cases when coverage drops. |
 
 <details>
 <summary>Red-team benchmark (A01–A19) &amp; anti-cheat proof states</summary>
@@ -117,7 +117,7 @@ drift record --runs 3 -- pytest tests/test_items.py
 Defaults to **`mode: verifier`** (MIT Python stdlib, no closed binary) and writes the receipt to `$GITHUB_STEP_SUMMARY` ([one-page CI quickstart](docs/workflows/github-actions.md#quickstart-choose-your-ci-mode-1-page-copy-paste)). Latest SHA: [GitHub Releases](https://github.com/rad-ox/drift/releases).
 
 ```yaml
-- uses: rad-ox/drift@827c059bbb9b05c187272f62af65d3959c609296 # v0.15.0
+- uses: rad-ox/drift@bafb282058f82bfe97f005049395293fbc37caaa # v0.16.2
   with:
     contracts: .drift/contracts
     events: .drift-work/events
@@ -145,7 +145,7 @@ Protect `.drift/**` with `CODEOWNERS` and required external review ([CI governan
 
 ## Trust &amp; Independent Verifier
 
-- **Open MIT Verifier + Native V CLI:** Static `drift` binary (`0` runtime deps, CLI release `0.15.0`, **376 self-hosted contracts**) paired with MIT Python stdlib [`verifier/drift_verify.py`](verifier/drift_verify.py) (`uvx --from git+https://github.com/rad-ox/drift@827c059bbb9b05c187272f62af65d3959c609296 drift-verify` — `v0.15.0`), which recomputes `dr2b:`/`dr2a:`/`dr1:` digests offline without running `drift`.
+- **Open MIT Verifier + Native V CLI:** Static compiled V binary (`drift`, `0` runtime deps, CLI release `0.16.2`, **376 self-hosted contracts**) paired with MIT Python stdlib [`verifier/drift_verify.py`](verifier/drift_verify.py) (`uvx --from git+https://github.com/rad-ox/drift@bafb282058f82bfe97f005049395293fbc37caaa drift-verify` — `v0.16.2`), which recomputes `dr2b:`/`dr2a:`/`dr1:` digests offline without running `drift`.
 - **Portable receipts:** Supports repeatable `--evidence-in FILE` / `--evidence-out FILE` across `evidence/1` profiles ([schemas](schemas/evidence/1/), `python3 verifier/drift_evidence.py --json FILE`).
 
 ## Evidence & Limits

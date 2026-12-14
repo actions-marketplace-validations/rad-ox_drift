@@ -239,7 +239,7 @@ export async function runCaseMutants(mutCfg, mutOut, ctx, contract, passed, elap
 
 export function buildEnvObj(adapterId, raw, nodeVer, parseJson, envKeys, errFn) {
   const m = /\b(mocha|vitest|jest|playwright)\b/iu.exec(`${process.env.DRIFT_TEST_CMD || ''} ${process.argv[1] || ''}`);
-  const base = { adapter: adapterId, config: 'default', deps: 'none', drift: '0.15.0', policy: 'core@1', runner: m ? m[1].toLowerCase() : 'node:test', toolchain: `node@${nodeVer}` };
+  const base = { adapter: adapterId, config: 'default', deps: 'none', drift: '0.16.2', policy: 'core@1', runner: m ? m[1].toLowerCase() : 'node:test', toolchain: `node@${nodeVer}` };
   if (raw) {
     const parsed = parseJson(raw);
     if (!isObj(parsed)) errFn('DRIFT_ENV must be a JSON object');

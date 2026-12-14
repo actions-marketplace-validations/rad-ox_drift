@@ -299,6 +299,11 @@
       "in_tcb": false
     },
     {
+      "module": "drift_sarif_receipt",
+      "role": "companion",
+      "in_tcb": false
+    },
+    {
       "module": "drift_sarif_ingest",
       "role": "companion",
       "in_tcb": false

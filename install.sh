@@ -647,7 +647,13 @@ fi
 
 install_skill_dir() { # target_skills_root
 	for sname in drift drift-review; do
-		[ -d "$here/skill/$sname" ] || continue
+		if [ -d "$here/skills/$sname" ]; then
+			src_skill="$here/skills/$sname"
+		elif [ -d "$here/skill/$sname" ]; then
+			src_skill="$here/skill/$sname"
+		else
+			continue
+		fi
 		target_skill=$1/$sname
 		if [ -L "$target_skill" ]; then
 			note "replacing the development link $(tilde "$target_skill")" "sostituisco il link di sviluppo $(tilde "$target_skill")"
@@ -655,7 +661,7 @@ install_skill_dir() { # target_skills_root
 		fi
 		run mkdir -p "$1"
 		remove "$1/.$sname.new" "/.$sname.new"
-		run cp -R "$here/skill/$sname" "$1/.$sname.new"
+		run cp -R "$src_skill" "$1/.$sname.new"
 		remove "$target_skill" "/$sname"
 		run mv "$1/.$sname.new" "$target_skill"
 		new_skills="$new_skills$target_skill$tab"

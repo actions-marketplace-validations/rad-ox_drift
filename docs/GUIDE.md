@@ -230,7 +230,7 @@ Add the dependency and plugin to `pom.xml`:
   <dependency>
     <groupId>io.github.rad-ox</groupId>
     <artifactId>drift-junit</artifactId>
-    <version>0.15.0</version>
+    <version>0.16.2</version>
     <scope>test</scope>
   </dependency>
 </dependencies>
@@ -240,7 +240,7 @@ Add the dependency and plugin to `pom.xml`:
     <plugin>
       <groupId>io.github.rad-ox</groupId>
       <artifactId>drift-maven-plugin</artifactId>
-      <version>0.15.0</version>
+      <version>0.16.2</version>
       <executions>
         <execution>
           <goals>
@@ -267,7 +267,7 @@ void returnsAnExistingItem() throws Exception {
 }
 ```
 
-In **Scala 3 / sbt** (such as **MUnit** `FunSuite`), resolve `drift-junit` (`0.15.0`) from local Maven and call `Drift.expect(contract, caseId, level)` + `c.verify(...)`:
+In **Scala 3 / sbt** (such as **MUnit** `FunSuite`), resolve `drift-junit` (`0.16.2`) from local Maven and call `Drift.expect(contract, caseId, level)` + `c.verify(...)`:
 
 ```scala
 import drift.Drift
@@ -285,7 +285,7 @@ class ItemSuite extends munit.FunSuite:
 
 ### Option B: JavaScript / TypeScript (`@rad-ox/drift-bridge` · `bridges/drift.mjs`)
 
-Install the bundled local package into `vendor/` (`mkdir -p vendor && cp ~/.local/share/drift/bridges/drift-bridge-0.15.0.tgz vendor/ && npm install -D ./vendor/drift-bridge-0.15.0.tgz`):
+Install the bundled local package into `vendor/` (`mkdir -p vendor && cp ~/.local/share/drift/bridges/drift-bridge-0.16.2.tgz vendor/ && npm install -D ./vendor/drift-bridge-0.16.2.tgz`):
 
 ```js
 import { test } from 'node:test';

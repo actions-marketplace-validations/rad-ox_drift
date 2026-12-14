@@ -7,7 +7,7 @@ This document is the self-contained MIT-licensed specification of the **DRIFT `0
 ## 1. Protocol & CLI Versions
 
 - **Contract, profile, and area config schema:** `drift = "0.3"` (legacy `0.2` files are rejected with `DR-E002`).
-- **Reference CLI release:** `0.15.0`.
+- **Reference CLI release:** `0.16.2`.
 - **Compatibility policy:** Any change to canonical JSON serialization or digest inputs bumps the schema/digest version. Released kernels read schema versions `N` and `N-1` starting from `0.3`.
 - **Key JSON formats & schemas:**
   - `drift gate --json` — unversioned JSON gate verdict object (`passed`, `exit_code`, `contracts`, `proofs`, `errors`, etc.)

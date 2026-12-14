@@ -211,7 +211,7 @@ def eval_plan_case_impl(contract_id: str, case_id: str, plan_case: Mapping[str, 
 def build_env_dict(adapter_id, raw, strip_bom, env_keys):
     import json, os, platform, sys
     rn = 'pytest' if (os.environ.get('PYTEST_CURRENT_TEST') or re.search(r'\bpytest\b', f"{os.environ.get('DRIFT_TEST_CMD', '')} {sys.argv[0] if sys.argv else ''}", re.I)) else 'python-unittest'
-    base = {'adapter': adapter_id, 'config': 'default', 'deps': 'none', 'drift': '0.15.0', 'policy': 'core@1', 'runner': rn, 'toolchain': f'python@{platform.python_version()}'}
+    base = {'adapter': adapter_id, 'config': 'default', 'deps': 'none', 'drift': '0.16.2', 'policy': 'core@1', 'runner': rn, 'toolchain': f'python@{platform.python_version()}'}
     if raw:
         parsed = json.loads(strip_bom(raw))
         if not isinstance(parsed, dict):

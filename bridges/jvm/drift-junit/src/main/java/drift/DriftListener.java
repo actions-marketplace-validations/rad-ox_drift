@@ -548,8 +548,8 @@ public final class DriftListener implements TestExecutionListener {
         String raw = propOrEnv(ENV, "DRIFT_ENV"), pk = propOrEnv(PROOF_KEY, "DRIFT_PROOF_KEY");
         if (raw == null && !"1".equals(pk) && !"true".equalsIgnoreCase(pk)) return null;
         Map<String, String> base = new TreeMap<>(Map.of(
-                "adapter", "drift-junit@0.15.0", "config", "default", "deps", "none",
-                "drift", "0.15.0", "policy", "core@1", "runner", "junit-platform",
+                "adapter", "drift-junit@0.16.2", "config", "default", "deps", "none",
+                "drift", "0.16.2", "policy", "core@1", "runner", "junit-platform",
                 "toolchain", "java@" + System.getProperty("java.version", "unknown")));
         if (raw != null) {
             if (!(Json.parse(raw) instanceof Map<?, ?> map))

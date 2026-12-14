@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rad-ox-drift-bridge"
-version = "0.15.0"
+version = "0.16.2"
 description = "Zero-dependency MIT Python 3 test bridge (pytest / unittest) for DRIFT 0.3 behaviour contracts."
 readme = "README.md"
 requires-python = ">=3.11"

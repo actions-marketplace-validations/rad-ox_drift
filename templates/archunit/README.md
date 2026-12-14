@@ -2,7 +2,7 @@
 
 Copy this directory into your project (including `.drift`). The sample uses
 JDK 25, `com.tngtech.archunit:archunit-junit5:1.5.1`,
-`org.junit.jupiter:junit-jupiter:5.14.4`, and `io.github.rad-ox:drift-junit:0.15.0`.
+`org.junit.jupiter:junit-jupiter:5.14.4`, and `io.github.rad-ox:drift-junit:0.16.2`.
 From the project directory, with DRIFT and Maven installed:
 
 ```sh

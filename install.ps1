@@ -494,7 +494,7 @@ try {
                 $file = Join @($here, $name)
                 if (Test-Path -LiteralPath $file -PathType Leaf) { $file }
             }
-            foreach ($dir in @('bin', 'bridges', 'example', 'hooks', 'map-ui', 'maven', 'profiles', 'release', 'schemas', 'skill', 'ui', 'verifier')) {
+            foreach ($dir in @('bin', 'bridges', 'example', 'hooks', 'map-ui', 'maven', 'profiles', 'release', 'schemas', 'skill', 'skills', 'ui', 'verifier')) {
                 $path = Join @($here, $dir)
                 if (Test-Path -LiteralPath $path -PathType Container) {
                     Get-ChildItem -LiteralPath $path -Recurse -Force -File | ForEach-Object { $_.FullName }
@@ -743,7 +743,10 @@ try {
     $newSkills = [System.Collections.Generic.List[string]]::new()
     function Install-SkillTo([string]$TargetSkillsRoot) {
         foreach ($sName in @('drift', 'drift-review')) {
-            $srcSkill = Join @($here, 'skill', $sName)
+            $srcSkill = Join @($here, 'skills', $sName)
+            if (-not (Test-Path -LiteralPath $srcSkill)) {
+                $srcSkill = Join @($here, 'skill', $sName)
+            }
             if (-not (Test-Path -LiteralPath $srcSkill)) { continue }
             $targetSkill = Join @($TargetSkillsRoot, $sName)
             $staging = Join @($TargetSkillsRoot, ".$sName.new")

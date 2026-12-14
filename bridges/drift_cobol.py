@@ -27,7 +27,7 @@ try:
 except ImportError:
     _checks = _load_sibling("drift_cobol_checks", "drift_cobol_checks.py")
 
-VERSION = "drift_cobol.py@0.15.0"
+VERSION = "drift_cobol.py@0.16.2"
 BRIDGE_RUNTIME_BASELINE = "cobol-85-batch"
 CAPABILITIES = [
     "predicates", "projections", "forbid_keys", "not_in", "case_frames",
@@ -162,7 +162,7 @@ def emit_cobol_proof_shard(events_path, cv, runs, src_in, env_meta=None):
                 elif isinstance(r.get("observation"), dict) and len(ev["cases"]) == 1: ev["observations"] = {ev["cases"][0]: r["observation"]}
         lines.append(json.dumps(ev, separators=(",", ":")))
     p.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    env = {"toolchain": BRIDGE_RUNTIME_BASELINE, "deps": "copybook-lock-1", "config": "cobc-batch-1", "runner": "drift-cobol", "drift": "0.15.0", "adapter": VERSION, "policy": "core@1", **(env_meta or {})}
+    env = {"toolchain": BRIDGE_RUNTIME_BASELINE, "deps": "copybook-lock-1", "config": "cobc-batch-1", "runner": "drift-cobol", "drift": "0.16.2", "adapter": VERSION, "policy": "core@1", **(env_meta or {})}
     p.with_suffix(".meta.json").write_text(json.dumps({"version": 1, "classes": classes, "tests": tests, "inputs": in_map, "env": env}, separators=(",", ":")) + "\n", encoding="utf-8")
 
 

@@ -10,8 +10,8 @@ DRIFT ships **12 zero-dependency, MIT-licensed test bridges** — **3 Primary Br
 
 | Runtime | Artifact | Baseline | CI Verification Status | Proof & Anti-Cheat Capabilities |
 |---|---|---|---|---|
-| **Java 17–25 (JUnit 5)** | `drift-junit` + `drift-maven-plugin` (`0.15.0`) | Java 25 LTS (Java 17 floor) | **Public CI E2E** (live HTTP + CLI/verifier parity) | `@DriftCase`, `Drift.expect`, `verify`, Maven `prepare`/`gate`, `-Ddrift.changed=auto` |
-| **Scala 2.13–3.9 (MUnit / sbt)** | `drift-junit` (`0.15.0`) | Scala 3.9 / sbt | **Shared JVM Artifact** (uses verified `drift-junit`; no sbt job in public CI) | Closure-based `Drift.expect(contract, case, level)` + `c.verify(...)` (`case class` `Product` verify requires 2.13+; 2.12 uses tuples/maps) |
+| **Java 17–25 (JUnit 5)** | `drift-junit` + `drift-maven-plugin` (`0.16.2`) | Java 25 LTS (Java 17 floor) | **Public CI E2E** (live HTTP + CLI/verifier parity) | `@DriftCase`, `Drift.expect`, `verify`, Maven `prepare`/`gate`, `-Ddrift.changed=auto` |
+| **Scala 2.13–3.9 (MUnit / sbt)** | `drift-junit` (`0.16.2`) | Scala 3.9 / sbt | **Shared JVM Artifact** (uses verified `drift-junit`; no sbt job in public CI) | Closure-based `Drift.expect(contract, case, level)` + `c.verify(...)` (`case class` `Product` verify requires 2.13+; 2.12 uses tuples/maps) |
 | **JavaScript / TypeScript** | `bridges/drift.mjs` | Node.js 24 LTS (18+) | **Public CI E2E** (live HTTP, concurrency, adversarial, parity) | `runDriftCase`, `d.check`, `node --test`, Vitest, Jest, in-process mutants |
 | **Python 3** | `bridges/drift.py` | Python 3.14 (3.11+) | **Public CI E2E** (live HTTP, concurrency, adversarial, parity) | `run_drift_case`, `d.check`, `pytest`, `unittest`, in-process mutants |
 | **Go** | `bridges/go` (`drift`) | Go 1.22+ | **Public CI `go test`** | `RunDriftCase`, `d.When`, `d.Check`, `BuildOutput` self-stub guard, `drift.observation/1`, `.meta.json` sidecar |
@@ -54,13 +54,13 @@ drift run -- pytest -q && drift gate .drift/contracts --events .drift-work/event
 
 ### Java (JUnit 5 & Maven Plugin)
 
-Add `drift-junit` and `drift-maven-plugin` (`0.15.0`) to `pom.xml`, annotate tests with `@DriftCase`, and run `mvn verify`:
+Add `drift-junit` and `drift-maven-plugin` (`0.16.2`) to `pom.xml`, annotate tests with `@DriftCase`, and run `mvn verify`:
 
 ```xml
 <dependency>
   <groupId>io.github.rad-ox</groupId>
   <artifactId>drift-junit</artifactId>
-  <version>0.15.0</version>
+  <version>0.16.2</version>
   <scope>test</scope>
 </dependency>
 ```
@@ -87,7 +87,7 @@ For Java architecture testing with ArchUnit (`com.tngtech.archunit:archunit-juni
 
 ### Java (Gradle + JUnit 5)
 
-Resolve `drift-junit` (`0.15.0`) from your local Maven repository alongside your project's JUnit Jupiter engine and enable `useJUnitPlatform()` (JUnit Platform auto-discovers `DriftListener` and `DriftSelect` via `META-INF/services`):
+Resolve `drift-junit` (`0.16.2`) from your local Maven repository alongside your project's JUnit Jupiter engine and enable `useJUnitPlatform()` (JUnit Platform auto-discovers `DriftListener` and `DriftSelect` via `META-INF/services`):
 
 ```kotlin
 repositories {
@@ -98,7 +98,7 @@ repositories {
 }
 
 dependencies {
-    testImplementation("io.github.rad-ox:drift-junit:0.15.0")
+    testImplementation("io.github.rad-ox:drift-junit:0.16.2")
 }
 
 tasks.withType<Test>().configureEach {
@@ -132,7 +132,7 @@ Operational notes for Gradle / JUnit 5:
 
 ### Scala 3 / sbt (MUnit)
 
-Resolve `drift-junit` from local Maven (`resolvers += Resolver.mavenLocal`, `"io.github.rad-ox" % "drift-junit" % "0.15.0" % Test`) and call `Drift.expect` + `c.verify(...)` inside plain `munit.FunSuite` tests:
+Resolve `drift-junit` from local Maven (`resolvers += Resolver.mavenLocal`, `"io.github.rad-ox" % "drift-junit" % "0.16.2" % Test`) and call `Drift.expect` + `c.verify(...)` inside plain `munit.FunSuite` tests:
 
 ```scala
 import drift.Drift
@@ -158,7 +158,7 @@ Operational notes for sbt / MUnit:
 
 ### JavaScript / TypeScript (`@rad-ox/drift-bridge` · `bridges/drift.mjs` + `bridges/drift.d.mts`)
 
-Compatible with `node --test`, **Vitest**, and **Jest** (pass `test: 'Suite#case'` when not using `node:test`'s `t`; install `./vendor/drift-bridge-0.15.0.tgz` via `npm install -D ./vendor/drift-bridge-0.15.0.tgz` so `drift.d.mts` types and all ESM modules resolve offline across clones). For multi-project runners (e.g., Vitest `zod` + `compile-mode`), pass `project: '<name>'` or set `DRIFT_TEST_PREFIX=<name>` so projects emit distinct test IDs (`superseded = 0`). Enable `strictWhen: true` or `DRIFT_STRICT_WHEN=1` to fail closed if declared `when.*` keys are never read; pass `allowUnreadWhen: true` to opt an individual case out of `DRIFT_STRICT_WHEN=1` (combining both throws an `Error`).
+Compatible with `node --test`, **Vitest**, and **Jest** (pass `test: 'Suite#case'` when not using `node:test`'s `t`; install `./vendor/drift-bridge-0.16.2.tgz` via `npm install -D ./vendor/drift-bridge-0.16.2.tgz` so `drift.d.mts` types and all ESM modules resolve offline across clones). For multi-project runners (e.g., Vitest `zod` + `compile-mode`), pass `project: '<name>'` or set `DRIFT_TEST_PREFIX=<name>` so projects emit distinct test IDs (`superseded = 0`). Enable `strictWhen: true` or `DRIFT_STRICT_WHEN=1` to fail closed if declared `when.*` keys are never read; pass `allowUnreadWhen: true` to opt an individual case out of `DRIFT_STRICT_WHEN=1` (combining both throws an `Error`).
 
 ```js
 import { test } from 'node:test';

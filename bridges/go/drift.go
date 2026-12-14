@@ -14,7 +14,7 @@ import (
 )
 
 // Version is the synchronized DRIFT bridge release version.
-const Version = "0.15.0"
+const Version = "0.16.2"
 
 // SupportedCapabilities lists the schema 0.3 capabilities implemented by this Go bridge.
 var SupportedCapabilities = []string{

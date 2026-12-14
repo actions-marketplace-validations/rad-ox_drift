@@ -4,8 +4,8 @@ import crypto.sha256
 import os
 import x.json2 { Any }
 
-pub const adapter_id = 'drift_v.v@0.15.0'
-pub const bridge_version = '0.15.0'
+pub const adapter_id = 'drift_v.v@0.16.2'
+pub const bridge_version = '0.16.2'
 pub const bridge_runtime_baseline = 'v-0.5.3'
 pub const bridge_capabilities_list = ['allowed_keys', 'case_frames', 'counterexample_replay',
 	'forbid_keys', 'inventory_sidecar', 'mutants', 'not_in', 'predicates', 'projections',
@@ -93,7 +93,7 @@ fn resolve_env_map() !map[string]Any {
 	if raw == '' && pk !in ['1', 'true'] {
 		return {}
 	}
-	values := [adapter_id, 'default', 'none', bridge_version, 'core@1', 'v-test', 'v@0.15.0']!
+	values := [adapter_id, 'default', 'none', bridge_version, 'core@1', 'v-test', 'v@0.16.2']!
 	mut base := map[string]Any{}
 	for i, key in env_keys {
 		base[key] = values[i]

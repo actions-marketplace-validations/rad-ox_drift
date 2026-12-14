@@ -2,6 +2,17 @@
 
 User-visible changes and capabilities by release.
 
+## 0.16.2
+
+- Release `0.16.2`.
+- Add read-only `drift bridge check` (`drift.bridge-check/1`) for vendored `PROVENANCE.sha256` and `cli-version` compatibility, and repair two stale internal contract anchors (TCB 0).
+- Report `config_approval_pending` on draft `[policy].ignore` hook stops, emit `--expect-config` in `drift-ask-ui` fallback, clarify `more-than-12-cases`, and migrate `vlint` to v2 (TCB 0).
+- Add desktop flow preflight, live-UI DR-E601 hook deferral, uncovered-seam/flaky reporting, typed V bridge checks, local perf capture, run recall refresh, and DR-E209 hints.
+- Update the DR-E603 policy conformance golden for desktop config approval metadata; invalid proof floors still report DR-E202 and fail.
+- Move community documents under `.github/` and bilingual guides under `docs/`, preserving the release archive layout.
+- Let desktop reviewers explicitly approve a pending area config together with the selected contracts; cancellation writes neither seal.
+- Default Linux source installs to static binaries, distinguish `drift check` from runtime proof verification, and clarify CI modes, Rust workspace selection, and contract mutation.
+
 ## 0.15.0
 
 - Release `0.15.0`.

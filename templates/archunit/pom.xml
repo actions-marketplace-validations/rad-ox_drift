@@ -5,7 +5,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>drift.examples</groupId>
   <artifactId>archunit-template</artifactId>
-  <version>0.15.0</version>
+  <version>0.16.2</version>
   <name>DRIFT ArchUnit example</name>
 
   <properties>
@@ -19,7 +19,7 @@
     <dependency>
       <groupId>io.github.rad-ox</groupId>
       <artifactId>drift-junit</artifactId>
-      <version>0.15.0</version>
+      <version>0.16.2</version>
       <scope>test</scope>
     </dependency>
     <dependency>

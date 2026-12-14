@@ -17,7 +17,7 @@ COMPANIONS = (
     "drift_base_authority", "drift_base_replay", "drift_blackbox_observer",
     "drift_blackout", "drift_build_graph", "drift_challenge", "drift_demo", "drift_evidence", "drift_evidence_profiles",
     "drift_junit_ratchet", "drift_profile_lock",
-    "drift_sarif", "drift_sarif_ingest", "drift_shadow_junit", "drift_predict", "drift_tombstone",
+    "drift_sarif", "drift_sarif_receipt", "drift_sarif_ingest", "drift_shadow_junit", "drift_predict", "drift_tombstone",
     "drift_webauthn", "drift_witness", "proves_bindings",
 )
 

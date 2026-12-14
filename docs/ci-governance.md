@@ -10,7 +10,7 @@ This guide pairs five ready-to-adopt MIT templates and companions shipped in `te
 - `templates/workflows/drift-blackbox-acceptance.yml` — optional two-job black-box acceptance workflow isolating PR artifact builds from base-ref acceptance tests (`A10`/`A11`).
 - `templates/governance/ruleset-anti-false-green.json` — GitHub Repository Ruleset preventing self-merge and stale approvals.
 - `templates/governance/CODEOWNERS.drift` — ownership boundaries over `.drift/`, trust roots, workflows, and acceptance tests.
-- `templates/archunit/` — Java 25 / ArchUnit (`com.tngtech.archunit:archunit-junit5:1.5.1`) + JUnit (`org.junit.jupiter:junit-jupiter:5.14.4`) + `drift-junit:0.15.0` template producing observations via `c.verify(...)` under `proof = "verified"` defaults.
+- `templates/archunit/` — Java 25 / ArchUnit (`com.tngtech.archunit:archunit-junit5:1.5.1`) + JUnit (`org.junit.jupiter:junit-jupiter:5.14.4`) + `drift-junit:0.16.2` template producing observations via `c.verify(...)` under `proof = "verified"` defaults.
 - `verifier/drift_sarif_ingest.py` — MIT stdlib SARIF 2.1.0 to `*.security.json` companion (`sast`/`policy`) with composite `ruleset_ref` pinning for `--security-lock`.
 
 ---

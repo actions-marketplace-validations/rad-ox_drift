@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rad-ox-drift-verify"
-version = "0.15.0"
+version = "0.16.2"
 description = "Zero-dependency MIT proof verifier, SARIF reporter, JUnit test-erosion ratchet, and live false-green showcase for DRIFT 0.3 contracts."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -67,6 +67,7 @@ py-modules = [
   "drift_verify_ssh",
   "drift_verify_subject",
   "drift_sarif",
+  "drift_sarif_receipt",
   "drift_junit_ratchet",
   "drift_base_replay",
   "drift_base_authority",

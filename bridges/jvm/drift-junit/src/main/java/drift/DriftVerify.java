@@ -342,7 +342,7 @@ final class DriftVerify {
         out.put("capabilities", new ArrayList<>(new TreeSet<>(CAPABILITIES)));
         out.put("runtime_baseline", "java-25-lts");
         out.put("schema", "drift.bridge-capabilities/1");
-        out.put("version", "0.15.0");
+        out.put("version", "0.16.2");
         return out;
     }
 

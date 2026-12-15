@@ -333,7 +333,7 @@ jobs:
           java-version: '25'
 
       - name: Cache Portal State
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/drift-maven
           key: maven-portal-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -772,7 +772,7 @@ jobs:
           [ "$h" = "$t" ] || { echo "HEAD (${h}) != release tag v${ver} (${t})" >&2; exit 1; }
 
       - name: Setup Node 24
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
